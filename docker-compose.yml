@@ -1,0 +1,46 @@
+services:
+  scout-engine:
+    build: .
+    container_name: localfit-scout-engine
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      SCOUT_DATA_DIR: /data
+      SCOUT_DB_PATH: /data/scout.db
+      SCOUT_IMAGE_DIR: /data/images
+      SCOUT_BACKUP_DIR: /data/backups
+      SCOUT_EXPORT_DIR: /data/exports
+    volumes:
+      - scout_data:/data
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: localfit-scout-nginx
+    restart: unless-stopped
+    depends_on:
+      scout-engine:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+
+volumes:
+  scout_data:
+    driver: local

@@ -27,24 +27,24 @@ import { ExportCenterView } from './views/ExportCenterView';
 import { SystemMonitorView } from './views/SystemMonitorView';
 
 const NAV_ITEMS: Array<{ key: ViewKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { key: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { key: 'campaigns', label: 'Discovery Campaigns', icon: Radar },
-  { key: 'explorer', label: 'Discovery Explorer', icon: Compass },
-  { key: 'images', label: 'Image Library', icon: Images },
-  { key: 'validation', label: 'Data Validation', icon: ClipboardCheck },
-  { key: 'export', label: 'Export Center', icon: Download },
-  { key: 'monitor', label: 'System Monitor', icon: Activity },
+  { key: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
+  { key: 'campaigns', label: 'Tìm cửa hàng', icon: Radar },
+  { key: 'explorer', label: 'Kết quả tìm kiếm', icon: Compass },
+  { key: 'images', label: 'Thư viện ảnh', icon: Images },
+  { key: 'validation', label: 'Kiểm tra dữ liệu', icon: ClipboardCheck },
+  { key: 'export', label: 'Xuất dữ liệu', icon: Download },
+  { key: 'monitor', label: 'Theo dõi hệ thống', icon: Activity },
 ];
 
 const VIEW_LABELS: Record<ViewKey, string> = {
-  overview: 'Overview',
-  campaigns: 'Discovery Campaigns',
-  explorer: 'Discovery Explorer',
-  store_detail: 'Store Profile',
-  images: 'Image Library',
-  validation: 'Data Validation',
-  export: 'Export Center',
-  monitor: 'System Monitor',
+  overview: 'Tổng quan',
+  campaigns: 'Tìm cửa hàng',
+  explorer: 'Kết quả tìm kiếm',
+  store_detail: 'Hồ sơ cửa hàng',
+  images: 'Thư viện ảnh',
+  validation: 'Kiểm tra dữ liệu',
+  export: 'Xuất dữ liệu',
+  monitor: 'Theo dõi hệ thống',
 };
 
 export default function App() {
@@ -101,7 +101,7 @@ export default function App() {
   if (!authStatus) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8F7F4] dark:bg-[#111210] text-xs text-[#63615B]">
-        Initializing Localfit Scout Engine...
+        Đang khởi động Localfit Scout…
       </div>
     );
   }
@@ -132,7 +132,7 @@ export default function App() {
           </button>
         </div>
 
-        <nav aria-label="Primary workspace navigation" className="flex-1 p-4 space-y-1">
+        <nav aria-label="Điều hướng chính" className="flex-1 p-4 space-y-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active =
@@ -168,7 +168,7 @@ export default function App() {
             className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#63615B] dark:text-[#9C9A92] hover:text-[#141413] dark:hover:text-[#F2F1EC] hover:bg-[#F5F4F0] dark:hover:bg-[#1E201D] rounded-lg transition-colors"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Sign out</span>
+            <span>Đăng xuất</span>
           </button>
         </div>
       </aside>
@@ -182,7 +182,7 @@ export default function App() {
               <span className="font-editorial text-xl font-medium">Localfit Scout</span>
               <button
                 type="button"
-                aria-label="Close navigation menu"
+                aria-label="Đóng menu"
                 onClick={() => setMobileNavOpen(false)}
                 className="p-2 text-[#63615B]"
               >
@@ -217,7 +217,7 @@ export default function App() {
                 className="w-full inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#63615B]"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span>Sign out</span>
+                <span>Đăng xuất</span>
               </button>
             </div>
           </div>
@@ -231,13 +231,13 @@ export default function App() {
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              aria-label="Open navigation menu"
+              aria-label="Mở menu"
               onClick={() => setMobileNavOpen(true)}
               className="lg:hidden p-2 -ml-2 text-[#141413] dark:text-[#F2F1EC]"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#63615B] dark:text-[#9C9A92] truncate">
+            <nav aria-label="Đường dẫn điều hướng" className="flex items-center gap-2 text-xs text-[#63615B] dark:text-[#9C9A92] truncate">
               <span>Scout</span>
               <span aria-hidden="true">/</span>
               <span className="font-medium text-[#141413] dark:text-[#F2F1EC] truncate">
@@ -250,11 +250,11 @@ export default function App() {
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
-              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={darkMode ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#63615B] dark:text-[#9C9A92] hover:text-[#141413] dark:hover:text-[#F2F1EC] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-lg transition-colors whitespace-nowrap"
             >
               {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{darkMode ? 'Light' : 'Dark'}</span>
+              <span className="hidden sm:inline">{darkMode ? 'Sáng' : 'Tối'}</span>
             </button>
           </div>
         </header>
@@ -277,7 +277,9 @@ export default function App() {
               )}
               {activeView === 'store_detail' && selectedStoreId && (
                 <StoreDetailView
+                  key={selectedStoreId}
                   storeId={selectedStoreId}
+                  canSend={user.role === 'admin' || user.role === 'reviewer'}
                   onBack={() => handleNavigate('explorer')}
                 />
               )}

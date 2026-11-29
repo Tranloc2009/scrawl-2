@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 import { XMLParser } from 'fast-xml-parser';
 import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
+import { addressKey, classifyCrawlLink, crawlLinkPriority, explicitCity, isStoreDescription, mapPoint, sameCrawlHost } from './branchDiscovery';
 
 export type SocialPlatform =
   | 'instagram'
@@ -66,6 +67,7 @@ export interface ExtractedShoppingChannel {
 }
 
 export interface ExtractedLocation {
+  mapUrl?: string;
   branchName: string | null;
   address: string;
   country: string | null;
@@ -339,14 +341,14 @@ export function extractPageIntelligence(
 
   const ogDesc = $('meta[property="og:description"]').attr('content')?.trim() || null;
   const metaDesc = $('meta[name="description"]').attr('content')?.trim() || null;
-  let description = ogDesc || metaDesc;
+  let description = [ogDesc, metaDesc].find(isStoreDescription) || null;
 
   const fieldEvidence: Array<{ fieldName: string; fieldValue: string; method: string; confidence: number }> = [];
   if (canonicalUrl) {
     fieldEvidence.push({ fieldName: 'canonical_url', fieldValue: canonicalUrl, method: 'html_canonical', confidence: 95 });
   }
   if (description) {
-    fieldEvidence.push({ fieldName: 'description', fieldValue: description.slice(0, 240), method: ogDesc ? 'open_graph' : 'meta_description', confidence: 82 });
+    fieldEvidence.push({ fieldName: 'description', fieldValue: description.slice(0, 240), method: description === ogDesc ? 'open_graph' : 'meta_description', confidence: 82 });
   }
 
   const socialMap = new Map<string, ExtractedSocialLink>();
@@ -633,8 +635,7 @@ export function extractPageIntelligence(
       }
 
       // Same-origin links: detect subpages and online store paths
-      if (u.hostname === parsedBase.hostname) {
-        const pathAndText = `${u.pathname} ${linkText}`.toLowerCase();
+      if (sameCrawlHost(u.href, parsedBase.href)) {
         if (/\/(shop|store|cart|checkout|products|collections|catalog|san-pham)/.test(u.pathname.toLowerCase())) {
           onlineShoppingAvailable = true;
           if (!shoppingMap.has(`online_ordering:${parsedBase.origin}/shop`) && /\/(shop|products|collections|san-pham)/.test(u.pathname.toLowerCase())) {
@@ -648,12 +649,7 @@ export function extractPageIntelligence(
           }
         }
 
-        let pageType: SubpageLink['pageType'] | null = null;
-        if (/\b(about|story|gioi-thieu|our-story|brand)\b/.test(pathAndText)) pageType = 'about';
-        else if (/\b(contact|lien-he|reach-us|support)\b/.test(pathAndText)) pageType = 'contact';
-        else if (/\b(location|locations|stores|store-locator|cua-hang|he-thong|visit|flagship|showroom)\b/.test(pathAndText)) pageType = 'locations';
-        else if (/\b(branch|branches|chi-nhanh|stockist)\b/.test(pathAndText)) pageType = 'branches';
-        else if (/\b(collection|collections|lookbook|archive|new-arrivals|bo-suu-tap)\b/.test(pathAndText)) pageType = 'collections';
+        const pageType = classifyCrawlLink(u.pathname, linkText);
 
         if (pageType && !subpageMap.has(resolved) && resolved !== pageUrl) {
           subpageMap.set(resolved, { url: resolved, pageType });
@@ -744,6 +740,49 @@ export function extractPageIntelligence(
     }
   });
 
+  // Read branch blocks whose address is labeled in the page markup.
+  const addressElements = '[setting-id$="_address"], [itemprop="streetAddress"], [data-store-address], .store-address, .branch-address';
+  $(addressElements).slice(0, 40).each((_, el) => {
+    const field = $(el);
+    const address = (field.attr('data-store-address') || field.text()).replace(/\s+/g, ' ').trim();
+    if (address.length < 10 || address.length > 240 || !/\d/.test(address)) return;
+    const parent = field.parent();
+    const container = parent.find(addressElements).length === 1 ? parent : field;
+    const setting = field.attr('setting-id');
+    const name = container.find('[class$="panel-name"], [itemprop="name"], .branch-name, .store-name')
+      .first().text().trim() || (setting ? $('[setting-id]').filter((_, node) =>
+        [setting.replace(/_address$/, '_name'), setting.replace(/_address$/, '_title')].includes($(node).attr('setting-id') || '')
+      ).first().text().trim() : '');
+    const hours = container.find('[setting-id$="_hours"], [itemprop="openingHours"], .store-hours')
+      .first().text().trim();
+    let mapElements = container.find('iframe, a[href]').toArray();
+    const panelNumber = container.attr('class')?.match(/(?:^|\s)[\w-]+--(\d+)(?:\s|$)/)?.[1];
+    if (panelNumber && !container.find('iframe').length) {
+      const mappedPanes = container.parent().parent().find('[class]').filter((_, element) =>
+        ($(element).attr('class') || '').split(/\s+/).some((token) => token.endsWith('map--' + panelNumber))
+      );
+      if (mappedPanes.length === 1) mapElements = [...mapElements, ...mappedPanes.find('iframe, a[href]').toArray()];
+    }
+    const maps = mapElements.flatMap((node) => {
+      const link = $(node).attr('data-src') || $(node).attr('src') || $(node).attr('href');
+      const point = link ? mapPoint(link, pageUrl) : null;
+      return point ? [point] : [];
+    });
+    const map = maps.length === 1 ? maps[0] : null;
+    const key = addressKey(address);
+    const previous = locations.findIndex((loc) => addressKey(loc.address) === key);
+    if (previous >= 0 && (!map || locations[previous].coordinatePrecision === 'exact_storefront')) return;
+    const location: ExtractedLocation = {
+      branchName: name.slice(0, 120) || null, address, country: null, province: null, city: explicitCity(address),
+      district: null, latitude: map?.lat ?? null, longitude: map?.lng ?? null,
+      openingHours: hours || null, coordinatePrecision: map?.precision ?? 'none',
+      mapUrl: map?.url, sourceUrl: pageUrl, evidenceType: map ? 'html_branch_map' : 'html_branch_address',
+      confidenceLevel: map?.precision === 'exact_storefront' ? 90 : 77,
+    };
+    if (previous < 0) locations.push(location);
+    else locations[previous] = location;
+  });
+
   // Delivery & services signals
   const lowerBody = visibleText.toLowerCase();
   if (/worldwide shipping|international shipping|global shipping/.test(lowerBody)) {
@@ -790,7 +829,8 @@ export function extractPageIntelligence(
     deliveryInfo,
     onlineShoppingAvailable,
     pageTextExcerpt: visibleText.slice(0, 5000),
-    subpages: Array.from(subpageMap.values()).slice(0, 8),
+    subpages: Array.from(subpageMap.values())
+      .sort((a, b) => crawlLinkPriority(a.pageType) - crawlLinkPriority(b.pageType)).slice(0, 16),
     socialLinks: Array.from(socialMap.values()),
     contacts: Array.from(contactMap.values()),
     shoppingChannels: Array.from(shoppingMap.values()),

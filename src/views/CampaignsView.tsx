@@ -46,8 +46,8 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
     'independent-fashion-brands',
   ]);
   const [seedUrls, setSeedUrls] = useState('');
-  const [maxPages, setMaxPages] = useState(3);
-  const [crawlDepth, setCrawlDepth] = useState(2);
+  const [maxPages, setMaxPages] = useState(10);
+  const [crawlDepth, setCrawlDepth] = useState(3);
   const [maxRequests, setMaxRequests] = useState(15);
   const [scheduleInterval, setScheduleInterval] = useState(1440);
   const [enabled, setEnabled] = useState(true);
@@ -56,15 +56,15 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
   // Direct URL crawl state
   const [directUrl, setDirectUrl] = useState('');
   const [directName, setDirectName] = useState('');
-  const [directCountry, setDirectCountry] = useState('');
-  const [directCity, setDirectCity] = useState('');
+  const [directCountry, setDirectCountry] = useState('Vietnam');
+  const [directCity, setDirectCity] = useState('Ho Chi Minh City');
 
   const load = async () => {
     try {
       const res = await scoutApi.getCampaigns();
       setCampaigns(res.campaigns);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load campaigns.');
+      setError(err instanceof Error ? err.message : 'Không tải được các đợt tìm kiếm.');
     } finally {
       setLoading(false);
     }
@@ -103,13 +103,13 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
         enabled,
         runImmediately: true,
       });
-      setFeedback(`Campaign "${name}" created and discovery job enqueued.`);
+      setFeedback(`Đã xếp lịch tìm kiếm cho ${name}.`);
       setName('');
       setSeedUrls('');
       setShowCreate(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create campaign.');
+      setError(err instanceof Error ? err.message : 'Không tạo được đợt tìm kiếm.');
     } finally {
       setSubmitting(false);
     }
@@ -127,13 +127,13 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
         country: directCountry || undefined,
         city: directCity || undefined,
       });
-      setFeedback(`Queued live crawl for ${directUrl}.`);
+      setFeedback('Đã xếp lịch quét website.');
       setDirectUrl('');
       setDirectName('');
       setShowDirectCrawl(false);
       if (onOpenStore) onOpenStore(res.storeId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to queue website crawl.');
+      setError(err instanceof Error ? err.message : 'Không thêm được website vào hàng đợi.');
     } finally {
       setSubmitting(false);
     }
@@ -155,7 +155,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
       await scoutApi.updateCampaign(c.id, { enabled: !c.enabled });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to update campaign.');
+      setError(err instanceof Error ? err.message : 'Không cập nhật được đợt tìm kiếm.');
     }
   };
 
@@ -165,7 +165,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
       setFeedback('Campaign removed.');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to delete campaign.');
+      setError(err instanceof Error ? err.message : 'Không xóa được đợt tìm kiếm.');
     }
   };
 
@@ -174,10 +174,10 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-medium tracking-tight text-[#141413] dark:text-[#F2F1EC]">
-            Discovery Campaigns
+            Tìm cửa hàng
           </h1>
           <p className="mt-1 text-sm text-[#63615B] dark:text-[#9C9A92]">
-            Orchestrate real OpenStreetMap Overpass, seed website, and search adapter discovery runs with persistent queues.
+            Tìm theo khu vực trên OpenStreetMap hoặc quét từ website chính thức của cửa hàng.
           </p>
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
@@ -190,7 +190,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#141413] dark:text-[#F2F1EC] bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap shrink-0"
           >
             <Globe className="w-3.5 h-3.5" />
-            <span>Crawl Single Store URL</span>
+            <span>Dán link cửa hàng</span>
           </button>
           <button
             type="button"
@@ -201,7 +201,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] dark:bg-[#5E7663] dark:hover:bg-[#4E6453] rounded-lg whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Create Campaign</span>
+            <span>Tìm theo khu vực</span>
           </button>
         </div>
       </div>
@@ -224,7 +224,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
           className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4"
         >
           <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">
-            Direct Store Website Crawl
+            Quét website cửa hàng
           </h2>
           <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">
             Submit any public fashion boutique website to crawl homepage, About, Contact, Locations, Collections, extract real images, social accounts, E.164 contacts, and classify deterministically.
@@ -232,7 +232,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="direct-url" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Official Website URL
+                Link website chính thức
               </label>
               <input
                 id="direct-url"
@@ -246,40 +246,40 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             </div>
             <div>
               <label htmlFor="direct-name" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Store Name (optional)
+                Tên cửa hàng (không bắt buộc)
               </label>
               <input
                 id="direct-name"
                 type="text"
                 value={directName}
                 onChange={(e) => setDirectName(e.target.value)}
-                placeholder="Detected automatically if blank"
+                placeholder="Để trống để tự nhận diện"
                 className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
               />
             </div>
             <div>
               <label htmlFor="direct-country" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Country hint (for phone E.164 & geocoding)
+                Quốc gia (để chuẩn hóa số điện thoại và địa chỉ)
               </label>
               <input
                 id="direct-country"
                 type="text"
                 value={directCountry}
                 onChange={(e) => setDirectCountry(e.target.value)}
-                placeholder="Vietnam, Japan, France..."
+                placeholder="Việt Nam, Nhật Bản, Pháp…"
                 className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
               />
             </div>
             <div>
               <label htmlFor="direct-city" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                City hint
+                Thành phố
               </label>
               <input
                 id="direct-city"
                 type="text"
                 value={directCity}
                 onChange={(e) => setDirectCity(e.target.value)}
-                placeholder="Ho Chi Minh City, Tokyo..."
+                placeholder="TP.HCM, Tokyo…"
                 className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
               />
             </div>
@@ -290,14 +290,14 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
               onClick={() => setShowDirectCrawl(false)}
               className="px-4 py-2 text-xs font-medium text-[#63615B] dark:text-[#9C9A92] hover:text-[#141413] dark:hover:text-[#F2F1EC]"
             >
-              Cancel
+              Hủy
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="px-4 py-2 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg disabled:opacity-60"
             >
-              {submitting ? 'Queuing...' : 'Crawl Website Now'}
+              {submitting ? 'Đang xếp lịch…' : 'Bắt đầu quét website'}
             </button>
           </div>
         </form>
@@ -310,13 +310,13 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
           className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-5"
         >
           <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">
-            New Discovery Campaign
+            Tìm theo khu vực
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label htmlFor="cmp-name" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Campaign Name
+                Tên đợt tìm kiếm
               </label>
               <input
                 id="cmp-name"
@@ -324,13 +324,13 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Saigon Vintage & Streetwear Q4"
+                placeholder="Ví dụ: Vintage và streetwear TP.HCM"
                 className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
               />
             </div>
             <div>
               <label htmlFor="cmp-country" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Country
+                Quốc gia
               </label>
               <input
                 id="cmp-country"
@@ -343,7 +343,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             </div>
             <div>
               <label htmlFor="cmp-city" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                City
+                Thành phố
               </label>
               <input
                 id="cmp-city"
@@ -359,7 +359,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="cmp-keywords" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Search Keywords (comma-separated)
+                Từ khóa, cách nhau bằng dấu phẩy
               </label>
               <input
                 id="cmp-keywords"
@@ -371,7 +371,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             </div>
             <div>
               <label htmlFor="cmp-hoods" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Neighborhoods / Districts (comma-separated)
+                Phường hoặc quận, cách nhau bằng dấu phẩy
               </label>
               <input
                 id="cmp-hoods"
@@ -410,7 +410,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
 
           <div>
             <label htmlFor="cmp-seeds" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-              Seed Official Website URLs (optional, one per line)
+              Website gợi ý (không bắt buộc, mỗi dòng một link)
             </label>
             <textarea
               id="cmp-seeds"
@@ -425,7 +425,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
               <label htmlFor="cmp-pages" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Pages / Batches
+                Số trang tối đa cho mỗi website
               </label>
               <input
                 id="cmp-pages"
@@ -439,7 +439,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             </div>
             <div>
               <label htmlFor="cmp-depth" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Crawl Depth
+                Số cấp liên kết
               </label>
               <input
                 id="cmp-depth"
@@ -453,7 +453,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             </div>
             <div>
               <label htmlFor="cmp-maxreq" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Max Requests
+                Giới hạn yêu cầu
               </label>
               <input
                 id="cmp-maxreq"
@@ -467,7 +467,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             </div>
             <div>
               <label htmlFor="cmp-interval" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1">
-                Schedule Interval (min)
+                Quét lại sau (phút)
               </label>
               <input
                 id="cmp-interval"
@@ -489,7 +489,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
                 onChange={(e) => setEnabled(e.target.checked)}
                 className="rounded border-[#DCD9D0]"
               />
-              <span>Enable campaign and run discovery immediately</span>
+              <span>Bắt đầu tìm ngay và bật lịch tự động</span>
             </label>
             <div className="flex items-center gap-3">
               <button
@@ -497,14 +497,14 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
                 onClick={() => setShowCreate(false)}
                 className="px-4 py-2 text-xs font-medium text-[#63615B] dark:text-[#9C9A92]"
               >
-                Cancel
+                Hủy
               </button>
               <button
                 type="submit"
                 disabled={submitting}
                 className="px-4 py-2 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg disabled:opacity-60 whitespace-nowrap"
               >
-                {submitting ? 'Launching...' : 'Launch Campaign'}
+                {submitting ? 'Đang bắt đầu…' : 'Bắt đầu tìm'}
               </button>
             </div>
           </div>
@@ -521,10 +521,10 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
       ) : campaigns.length === 0 ? (
         <div className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-12 text-center">
           <h2 className="text-xl font-medium text-[#141413] dark:text-[#F2F1EC]">
-            No discovery campaigns configured
+            Chưa có đợt tìm kiếm nào
           </h2>
           <p className="mt-2 text-sm text-[#63615B] dark:text-[#9C9A92] max-w-md mx-auto">
-            Create a campaign targeting a city and fashion categories to start real discovery via OpenStreetMap Overpass, seed websites, and structured extractors.
+            Chọn thành phố và nhóm thời trang, hoặc dán trực tiếp website của một cửa hàng.
           </p>
           <button
             type="button"
@@ -532,7 +532,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             className="mt-5 inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Create First Campaign</span>
+            <span>Tạo đợt tìm kiếm đầu tiên</span>
           </button>
         </div>
       ) : (
@@ -573,7 +573,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
                     onClick={() => void handleToggleEnabled(c)}
                     className="px-3 py-1.5 text-xs font-medium border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg text-[#141413] dark:text-[#F2F1EC] hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
                   >
-                    {c.enabled ? 'Disable' : 'Enable'}
+                    {c.enabled ? 'Tắt' : 'Bật'}
                   </button>
                   {c.status === 'running' ? (
                     <button
@@ -583,17 +583,17 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
                     >
                       <Pause className="w-3.5 h-3.5" />
-                      <span>Pause</span>
+                      <span>Tạm dừng</span>
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => void handleAction(c.id, c.status === 'paused' ? 'resume' : 'run')}
-                      aria-label={`${c.status === 'paused' ? 'Resume' : 'Run'} ${c.name}`}
+                      aria-label={`${c.status === 'paused' ? 'Tiếp tục' : 'Chạy'} ${c.name}`}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg whitespace-nowrap"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      <span>{c.status === 'paused' ? 'Resume' : 'Run Now'}</span>
+                      <span>{c.status === 'paused' ? 'Tiếp tục' : 'Chạy ngay'}</span>
                     </button>
                   )}
                   <button
@@ -603,7 +603,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
                   >
                     <Square className="w-3.5 h-3.5" />
-                    <span>Stop</span>
+                    <span>Dừng</span>
                   </button>
                   <button
                     type="button"
@@ -612,7 +612,7 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Restart</span>
+                    <span>Chạy lại</span>
                   </button>
                   <button
                     type="button"
@@ -628,12 +628,12 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
               {/* Campaign Telemetry Strip */}
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 pt-4 border-t border-[#E5E3DC] dark:border-[#2A2D28]">
                 {[
-                  { label: 'Discovered', value: c.discovered_count },
-                  { label: 'Extracted', value: c.extracted_count },
-                  { label: 'Duplicate', value: c.duplicate_count },
-                  { label: 'Failed', value: c.failed_count },
-                  { label: 'Awaiting review', value: c.awaiting_verification },
-                  { label: 'Approved', value: c.approved_count },
+                  { label: 'Tìm thấy', value: c.discovered_count },
+                  { label: 'Đã quét', value: c.extracted_count },
+                  { label: 'Trùng lặp', value: c.duplicate_count },
+                  { label: 'Thất bại', value: c.failed_count },
+                  { label: 'Chờ duyệt', value: c.awaiting_verification },
+                  { label: 'Đã duyệt', value: c.approved_count },
                 ].map((stat) => (
                   <div key={stat.label}>
                     <p className="text-[11px] text-[#63615B] dark:text-[#9C9A92]">{stat.label}</p>

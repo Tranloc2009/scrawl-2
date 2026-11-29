@@ -70,7 +70,7 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-medium tracking-tight text-[#141413] dark:text-[#F2F1EC]">
-            Discovery Explorer
+            Kết quả tìm kiếm
           </h1>
           <p className="mt-1 text-sm text-[#63615B] dark:text-[#9C9A92]">
             {stores.length} real discovered fashion store{stores.length === 1 ? '' : 's'} matching current filters.
@@ -80,9 +80,9 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
         {/* View Mode Segmented Control */}
         <div className="inline-flex items-center p-1 bg-[#EFECE6] dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-lg shrink-0">
           {[
-            { id: 'grid' as const, label: 'Grid', icon: LayoutGrid },
-            { id: 'table' as const, label: 'Table', icon: TableIcon },
-            { id: 'map' as const, label: 'Map', icon: MapIcon },
+            { id: 'grid' as const, label: 'Dạng thẻ', icon: LayoutGrid },
+            { id: 'table' as const, label: 'Dạng bảng', icon: TableIcon },
+            { id: 'map' as const, label: 'Bản đồ', icon: MapIcon },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = viewMode === tab.id;
@@ -114,64 +114,64 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
           <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#63615B]" />
           <input
             type="search"
-            aria-label="Search stores"
+            aria-label="Tìm cửa hàng"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search store, domain, address..."
+            placeholder="Tên cửa hàng, website hoặc địa chỉ…"
             className="w-full pl-9 pr-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
           />
         </div>
 
         <select
-          aria-label="Filter by country"
+          aria-label="Lọc theo quốc gia"
           value={country}
           onChange={(e) => setCountry(e.target.value)}
           className="lg:col-span-3 px-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
         >
-          <option value="">All countries</option>
+          <option value="">Mọi quốc gia</option>
           {facets.countries.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
 
         <select
-          aria-label="Filter by city"
+          aria-label="Lọc theo thành phố"
           value={city}
           onChange={(e) => setCity(e.target.value)}
           className="lg:col-span-3 px-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
         >
-          <option value="">All cities</option>
+          <option value="">Mọi thành phố</option>
           {facets.cities.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
 
         <select
-          aria-label="Filter by category"
+          aria-label="Lọc theo nhóm cửa hàng"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           className="lg:col-span-3 px-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
         >
-          <option value="">All categories</option>
-          <option value="vintage-stores">Vintage Stores</option>
-          <option value="thrift-stores">Thrift Stores</option>
-          <option value="streetwear-boutiques">Streetwear Boutiques</option>
-          <option value="independent-fashion-brands">Independent Brands</option>
-          <option value="local-fashion-designers">Local Designers</option>
-          <option value="concept-stores">Concept Stores</option>
-          <option value="japanese-fashion-stores">Japanese Fashion</option>
-          <option value="minimalist-fashion-stores">Minimalist Fashion</option>
-          <option value="secondhand-designer-stores">Secondhand Designer</option>
-          <option value="multi-brand-fashion-stores">Multi-Brand Stores</option>
+          <option value="">Mọi nhóm cửa hàng</option>
+          <option value="vintage-stores">Cửa hàng vintage</option>
+          <option value="thrift-stores">Cửa hàng đồ si</option>
+          <option value="streetwear-boutiques">Cửa hàng streetwear</option>
+          <option value="independent-fashion-brands">Thương hiệu độc lập</option>
+          <option value="local-fashion-designers">Nhà thiết kế trong nước</option>
+          <option value="concept-stores">Cửa hàng theo concept</option>
+          <option value="japanese-fashion-stores">Thời trang Nhật Bản</option>
+          <option value="minimalist-fashion-stores">Thời trang tối giản</option>
+          <option value="secondhand-designer-stores">Đồ thiết kế đã qua sử dụng</option>
+          <option value="multi-brand-fashion-stores">Cửa hàng đa thương hiệu</option>
         </select>
 
         <select
-          aria-label="Filter by style"
+          aria-label="Lọc theo phong cách"
           value={style}
           onChange={(e) => setStyle(e.target.value)}
           className="lg:col-span-3 px-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
         >
-          <option value="">All styles</option>
+          <option value="">Mọi phong cách</option>
           <option value="workwear">Workwear</option>
           <option value="minimalism">Minimalism</option>
           <option value="techwear">Techwear</option>
@@ -183,23 +183,23 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
         </select>
 
         <select
-          aria-label="Filter by status"
+          aria-label="Lọc theo trạng thái"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
           className="lg:col-span-3 px-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
         >
-          <option value="">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="verified">Verified</option>
-          <option value="needs_correction">Needs correction</option>
-          <option value="incomplete">Incomplete</option>
-          <option value="duplicate">Duplicate</option>
-          <option value="rejected">Rejected</option>
+          <option value="">Mọi trạng thái</option>
+          <option value="pending">Chờ duyệt</option>
+          <option value="verified">Đã xác minh</option>
+          <option value="needs_correction">Cần sửa</option>
+          <option value="incomplete">Thiếu thông tin</option>
+          <option value="duplicate">Trùng lặp</option>
+          <option value="rejected">Đã từ chối</option>
         </select>
 
         <input
           type="date"
-          aria-label="Discovered from date"
+          aria-label="Tìm thấy từ ngày"
           value={dateFrom}
           onChange={(e) => setDateFrom(e.target.value)}
           className="lg:col-span-3 px-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
@@ -216,17 +216,17 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
       ) : stores.length === 0 ? (
         <div className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-12 text-center">
           <h2 className="text-xl font-medium text-[#141413] dark:text-[#F2F1EC]">
-            No discovered stores yet
+            Chưa tìm thấy cửa hàng
           </h2>
           <p className="mt-2 text-sm text-[#63615B] dark:text-[#9C9A92] max-w-md mx-auto">
-            Scout never fabricates sample stores. Launch a discovery campaign or crawl a real fashion boutique website to populate the explorer.
+            Tìm theo khu vực hoặc dán website chính thức để bắt đầu.
           </p>
           <button
             type="button"
             onClick={() => onNavigate('campaigns')}
             className="mt-5 px-4 py-2.5 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg"
           >
-            Open Discovery Campaigns
+            Đi đến tìm cửa hàng
           </button>
         </div>
       ) : viewMode === 'map' ? (
@@ -253,14 +253,14 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#E5E3DC] dark:border-[#2A2D28] text-[11px] font-medium text-[#63615B] dark:text-[#9C9A92]">
-                <th className="py-3 px-4">Store</th>
-                <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4">Location</th>
-                <th className="py-3 px-4 text-right">Images</th>
-                <th className="py-3 px-4 text-right">Completeness</th>
-                <th className="py-3 px-4 text-right">Score</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Profile</th>
+                <th className="py-3 px-4">Cửa hàng</th>
+                <th className="py-3 px-4">Nhóm cửa hàng</th>
+                <th className="py-3 px-4">Vị trí</th>
+                <th className="py-3 px-4 text-right">Ảnh</th>
+                <th className="py-3 px-4 text-right">Mức đầy đủ</th>
+                <th className="py-3 px-4 text-right">Điểm</th>
+                <th className="py-3 px-4">Trạng thái</th>
+                <th className="py-3 px-4 text-right">Hồ sơ</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E3DC] dark:divide-[#2A2D28] text-xs">
@@ -273,10 +273,10 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
                     )}
                   </td>
                   <td className="py-3 px-4 capitalize text-[#63615B] dark:text-[#9C9A92]">
-                    {s.primary_category ? s.primary_category.replace(/-/g, ' ') : 'Unclassified'}
+                    {s.primary_category ? s.primary_category.replace(/-/g, ' ') : 'Chưa phân loại'}
                   </td>
                   <td className="py-3 px-4 text-[#63615B] dark:text-[#9C9A92]">
-                    {[s.city, s.country].filter(Boolean).join(', ') || 'Unavailable'}
+                    {[s.city, s.country].filter(Boolean).join(', ') || 'Chưa có thông tin'}
                   </td>
                   <td className="py-3 px-4 text-right font-mono tabular-nums">{s.image_count}</td>
                   <td className="py-3 px-4 text-right font-mono tabular-nums">{s.completeness_overall}%</td>
@@ -290,7 +290,7 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
                       onClick={() => onOpenStore(s.id)}
                       className="text-xs font-medium text-[#4A5D4E] dark:text-[#8BA88E] hover:underline whitespace-nowrap"
                     >
-                      Inspect
+                      Xem chi tiết
                     </button>
                   </td>
                 </tr>
@@ -317,8 +317,8 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center text-[#63615B] dark:text-[#9C9A92] gap-2 p-6 text-center">
                     <ImageOff className="w-5 h-5 opacity-60" />
-                    <span className="text-xs font-medium">Missing Image</span>
-                    <span className="text-[11px] opacity-75">No eligible real storefront photography collected yet</span>
+                    <span className="text-xs font-medium">Chưa có ảnh</span>
+                    <span className="text-[11px] opacity-75">Chưa tìm được ảnh cửa hàng từ nguồn chính thức</span>
                   </div>
                 )}
               </div>
@@ -327,7 +327,7 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
               <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2 text-xs text-[#63615B] dark:text-[#9C9A92]">
-                    <span className="capitalize">{s.primary_category ? s.primary_category.replace(/-/g, ' ') : 'Unclassified'}</span>
+                    <span className="capitalize">{s.primary_category ? s.primary_category.replace(/-/g, ' ') : 'Chưa phân loại'}</span>
                     <span aria-hidden="true">·</span>
                     <span className={`font-medium capitalize ${statusLabelColor(s.verification_status)}`}>
                       {s.verification_status.replace(/_/g, ' ')}
@@ -389,7 +389,7 @@ export function ExplorerView({ onOpenStore, onNavigate }: ExplorerViewProps) {
                     onClick={() => onOpenStore(s.id)}
                     className="font-medium text-[#4A5D4E] dark:text-[#8BA88E] hover:underline whitespace-nowrap shrink-0"
                   >
-                    Open Profile
+                    Xem hồ sơ
                   </button>
                 </div>
               </div>

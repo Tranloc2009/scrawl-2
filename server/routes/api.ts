@@ -31,6 +31,8 @@ import {
 import { FASHION_CATEGORY_RULES } from '../core/classifier';
 import { getRegisteredSourceAdapters } from '../crawler/sources';
 import type { ScoutWorkerEngine } from '../crawler/worker';
+import { buildScoutDraft } from '../core/localfitDraft';
+import { searchText } from '../core/branchDiscovery';
 
 const claimSchema = z.object({
   email: z.string().trim().email(),
@@ -51,8 +53,8 @@ const createCampaignSchema = z.object({
   keywords: z.array(z.string().trim()).optional().default([]),
   categories: z.array(z.string().trim()).optional().default([]),
   seedUrls: z.array(z.string().trim()).optional().default([]),
-  maxPages: z.number().int().min(1).max(10).optional().default(3),
-  crawlDepth: z.number().int().min(1).max(3).optional().default(2),
+  maxPages: z.number().int().min(1).max(10).optional().default(10),
+  crawlDepth: z.number().int().min(1).max(3).optional().default(3),
   maxRequests: z.number().int().min(3).max(100).optional().default(25),
   scheduleIntervalMinutes: z.number().int().min(15).max(43200).optional().default(1440),
   enabled: z.boolean().optional().default(true),
@@ -98,6 +100,7 @@ export function createApiRouter(
   const router = express.Router();
   const requireAuth = createAuthMiddleware(db);
   const requireAdminOrReviewer = createAuthMiddleware(db, ['admin', 'reviewer']);
+  db.function('scout_search_text', { deterministic: true }, (value: unknown) => searchText(String(value ?? '')));
 
   // Health Check (public, minimal)
   router.get('/health', (_req, res) => {
@@ -148,7 +151,7 @@ export function createApiRouter(
     }
     const result = loginAdmin(db, config, parsed.data);
     if (!result) {
-      res.status(401).json({ error: 'Invalid credentials.' });
+      res.status(401).json({ error: 'Email hoặc mật khẩu không đúng.' });
       return;
     }
     res.json(result);
@@ -492,8 +495,8 @@ export function createApiRouter(
       params.push(String(req.query.dateFrom));
     }
     if (req.query.search) {
-      const q = `%${String(req.query.search).trim()}%`;
-      conditions.push('(s.name LIKE ? OR s.city LIKE ? OR s.full_address LIKE ? OR s.website_domain LIKE ?)');
+      const q = `%${searchText(String(req.query.search))}%`;
+      conditions.push('(scout_search_text(s.name) LIKE ? OR scout_search_text(s.city) LIKE ? OR scout_search_text(s.full_address) LIKE ? OR scout_search_text(s.website_domain) LIKE ?)');
       params.push(q, q, q, q);
     }
 
@@ -637,6 +640,9 @@ export function createApiRouter(
     const latestValidation = db
       .prepare('SELECT * FROM validation_results WHERE store_id = ? ORDER BY validated_at DESC LIMIT 1')
       .get(req.params.id) as Record<string, unknown> | undefined;
+    const crawlJob = db.prepare(
+      "SELECT status FROM crawl_jobs WHERE job_type = 'website_crawl' AND json_extract(payload_json, '$.storeId') = ? ORDER BY created_at DESC, rowid DESC LIMIT 1"
+    ).get(req.params.id);
 
     res.json({
       store: {
@@ -652,6 +658,7 @@ export function createApiRouter(
         matchedKeywords: JSON.parse(String(c.matched_keywords_json || '[]')),
       })),
       locations,
+      crawlJob: crawlJob || null,
       locationEvidence,
       socialLinks,
       contactMethods,
@@ -667,6 +674,41 @@ export function createApiRouter(
           }
         : null,
     });
+  });
+
+  router.post('/stores/:id/localfit-draft', requireAdminOrReviewer, async (req: AuthenticatedRequest, res) => {
+    const locationId = z.string().min(1).max(100).optional().safeParse(req.body?.locationId);
+    if (!locationId.success) return res.status(400).json({ error: 'Chi nhánh không hợp lệ.' });
+    const draft = buildScoutDraft(db, req.params.id, locationId.data);
+    if (!draft) return res.status(422).json({ error: 'Bản thử cần chi nhánh ở TP.HCM có địa chỉ, tọa độ và ít nhất một số điện thoại hoặc link mạng xã hội.' });
+    const key = process.env.LOCALFIT_SCOUT_IMPORT_KEY?.trim();
+    let destination: URL;
+    try {
+      destination = new URL(process.env.LOCALFIT_SCOUT_URL || '');
+      if (destination.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(destination.hostname)
+        || destination.username || destination.password || !key || key.length < 24) throw new Error();
+    } catch {
+      return res.status(503).json({ error: 'Chưa cấu hình kết nối Localfit cục bộ.' });
+    }
+    try {
+      const response = await fetch(new URL('/api/scout/drafts', destination), {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(draft),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        return res.status(response.status === 400 ? 422 : 502).json({
+          error: response.status === 400 ? result.error : 'Localfit từ chối kết nối. Kiểm tra khóa gửi.',
+        });
+      }
+      logAudit(db, { actorId: req.authUser?.id, actorEmail: req.authUser?.email,
+        action: 'send_localfit_draft', entityType: 'store', entityId: req.params.id, details: { localfitId: result.id } });
+      return res.json({ id: result.id, status: result.status,
+        reviewUrl: new URL('/admin/shops#scout-drafts', destination).href });
+    } catch {
+      return res.status(502).json({ error: 'Không kết nối được Localfit cục bộ. Thử gửi lại sau.' });
+    }
   });
 
   router.patch('/stores/:id', requireAdminOrReviewer, (req: AuthenticatedRequest, res) => {

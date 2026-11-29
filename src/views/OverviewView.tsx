@@ -79,10 +79,10 @@ export function OverviewView({ onNavigate, onOpenStore }: OverviewViewProps) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-medium tracking-tight text-[#141413] dark:text-[#F2F1EC]">
-            Discovery Intelligence Overview
+            Tổng quan dữ liệu cửa hàng
           </h1>
           <p className="mt-1 text-sm text-[#63615B] dark:text-[#9C9A92]">
-            Live operational index of discovered fashion stores, real photography, and verification progress.
+            Theo dõi cửa hàng, ảnh và tiến độ xác minh.
           </p>
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
@@ -92,7 +92,7 @@ export function OverviewView({ onNavigate, onOpenStore }: OverviewViewProps) {
             className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#141413] dark:text-[#F2F1EC] bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] transition-colors whitespace-nowrap shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Refresh</span>
+            <span>Làm mới</span>
           </button>
           <button
             type="button"
@@ -100,13 +100,13 @@ export function OverviewView({ onNavigate, onOpenStore }: OverviewViewProps) {
             className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] dark:bg-[#5E7663] dark:hover:bg-[#4E6453] rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Campaign</span>
+            <span>Tìm theo khu vực</span>
           </button>
         </div>
       </div>
 
       {/* 10 KPI Grid — clean hairline matrix without nested cards */}
-      <section aria-label="Key discovery metrics" className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl overflow-hidden">
+      <section aria-label="Chỉ số tìm kiếm chính" className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl overflow-hidden">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-x divide-y divide-[#E5E3DC] dark:divide-[#2A2D28]">
           {kpiItems.map((item) => (
             <div key={item.label} className="p-5">
@@ -124,16 +124,16 @@ export function OverviewView({ onNavigate, onOpenStore }: OverviewViewProps) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-xl font-medium text-[#141413] dark:text-[#F2F1EC]">
-              Global & City Store Footprint
+              Phân bố cửa hàng
             </h2>
             <p className="text-xs text-[#63615B] dark:text-[#9C9A92] mt-0.5">
               {data.mapPins.length} geocoded store location{data.mapPins.length === 1 ? '' : 's'} with verified or source-backed coordinates
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs text-[#63615B] dark:text-[#9C9A92]">
-            <span>Verified · Olive</span>
-            <span>Pending · Charcoal</span>
-            <span>Duplicate · Amber</span>
+            <span>Đã xác minh · xanh</span>
+            <span>Chờ duyệt · xám</span>
+            <span>Trùng lặp · vàng</span>
           </div>
         </div>
         <StoreMap pins={data.mapPins} heightClass="h-[360px]" onSelectStore={onOpenStore} />
@@ -144,16 +144,16 @@ export function OverviewView({ onNavigate, onOpenStore }: OverviewViewProps) {
         <section className="lg:col-span-2 bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">
-              Daily Discovery Growth
+              Cửa hàng tìm thấy theo ngày
             </h2>
-            <span className="text-xs text-[#63615B] dark:text-[#9C9A92]">Last 30 active days</span>
+            <span className="text-xs text-[#63615B] dark:text-[#9C9A92]">30 ngày hoạt động gần đây</span>
           </div>
           <DiscoveryTrendChart data={data.charts.discoveryGrowth} />
         </section>
 
         <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 flex flex-col justify-between gap-6">
           <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">
-            Pipeline Health Rates
+            Tình trạng xử lý
           </h2>
           <div className="space-y-6">
             <RateMeter
@@ -175,14 +175,14 @@ export function OverviewView({ onNavigate, onOpenStore }: OverviewViewProps) {
       {/* Analytical Charts Row 2: Country, Category, Image Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
-          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Stores by Country</h2>
+          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Cửa hàng theo quốc gia</h2>
           <HorizontalBarList
             items={data.charts.storesByCountry.map((r) => ({ label: r.country, value: r.count }))}
           />
         </section>
 
         <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
-          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Stores by Category</h2>
+          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Cửa hàng theo nhóm</h2>
           <HorizontalBarList
             items={data.charts.storesByCategory.map((r) => ({ label: r.category, value: r.count }))}
           />
@@ -190,7 +190,7 @@ export function OverviewView({ onNavigate, onOpenStore }: OverviewViewProps) {
 
         <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Image Collection</h2>
+            <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Ảnh đã thu thập</h2>
             <span className="text-xs font-mono tabular-nums text-[#63615B] dark:text-[#9C9A92]">
               {data.charts.imageStats.valid} unique / {data.charts.imageStats.duplicates} dup
             </span>

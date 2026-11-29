@@ -80,7 +80,7 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-medium tracking-tight text-[#141413] dark:text-[#F2F1EC]">
-            Image Library
+            Thư viện ảnh
           </h1>
           <p className="mt-1 text-sm text-[#63615B] dark:text-[#9C9A92]">
             {images.length} real collected store image{images.length === 1 ? '' : 's'} processed via Sharp with SHA-256 and perceptual dHash verification.
@@ -89,32 +89,32 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <select
-            aria-label="Filter by image type"
+            aria-label="Lọc theo loại ảnh"
             value={imageType}
             onChange={(e) => setImageType(e.target.value)}
             className="px-3 py-2 text-xs bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
           >
-            <option value="">All image types</option>
-            <option value="cover">Cover</option>
-            <option value="storefront">Storefront</option>
-            <option value="interior">Interior</option>
-            <option value="product">Product</option>
-            <option value="collection">Collection</option>
-            <option value="lifestyle">Lifestyle</option>
+            <option value="">Mọi loại ảnh</option>
+            <option value="cover">Ảnh bìa</option>
+            <option value="storefront">Mặt tiền</option>
+            <option value="interior">Bên trong</option>
+            <option value="product">Sản phẩm</option>
+            <option value="collection">Bộ sưu tập</option>
+            <option value="lifestyle">Phong cách sống</option>
             <option value="logo">Logo</option>
           </select>
 
           <select
-            aria-label="Filter by rights status"
+            aria-label="Lọc theo quyền sử dụng"
             value={rightsStatus}
             onChange={(e) => setRightsStatus(e.target.value)}
             className="px-3 py-2 text-xs bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
           >
-            <option value="">All rights statuses</option>
-            <option value="permitted">Permitted</option>
-            <option value="internal_review_only">Internal review only</option>
-            <option value="rights_unknown">Rights unknown</option>
-            <option value="restricted">Restricted</option>
+            <option value="">Mọi trạng thái quyền</option>
+            <option value="permitted">Được phép</option>
+            <option value="internal_review_only">Chỉ dùng nội bộ</option>
+            <option value="rights_unknown">Chưa rõ quyền sử dụng</option>
+            <option value="restricted">Hạn chế sử dụng</option>
           </select>
 
           <button
@@ -151,9 +151,9 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
       ) : images.length === 0 ? (
         <div className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-12 text-center space-y-2">
           <ImageOff className="w-6 h-6 mx-auto text-[#63615B] opacity-60" />
-          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">No matching images</h2>
+          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Không có ảnh phù hợp</h2>
           <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">
-            Images appear automatically once the website crawler downloads and optimizes real photography from official store pages.
+            Ảnh sẽ xuất hiện sau khi Scout tải từ trang cửa hàng.
           </p>
         </div>
       ) : (
@@ -175,7 +175,7 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
                 >
                   <img
                     src={img.thumbnailUrl}
-                    alt={img.alt_text || `${img.store_name || 'Store'} ${img.image_type}`}
+                    alt={img.alt_text || `${img.store_name || 'Cửa hàng'} ${img.image_type}`}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover"
                   />
@@ -233,7 +233,7 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
           {selected && (
             <aside className="lg:col-span-4 bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-5 space-y-4 lg:sticky lg:top-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-medium text-[#141413] dark:text-[#F2F1EC]">Image Inspector</h2>
+                <h2 className="text-base font-medium text-[#141413] dark:text-[#F2F1EC]">Chi tiết ảnh</h2>
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
@@ -254,7 +254,7 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
 
               <dl className="space-y-2.5 text-xs">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Dimensions & size</dt>
+                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Kích thước và dung lượng</dt>
                   <dd className="font-mono tabular-nums">
                     {selected.width}×{selected.height} · {(selected.file_size / 1024).toFixed(1)} KB ({selected.format})
                   </dd>
@@ -268,7 +268,7 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
                   <dd className="font-mono text-[11px] mt-0.5">{selected.perceptual_hash}</dd>
                 </div>
                 <div>
-                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Source page</dt>
+                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Trang nguồn</dt>
                   <dd className="mt-0.5">
                     <a
                       href={selected.source_page_url}
@@ -285,7 +285,7 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
 
               <div className="pt-3 border-t border-[#E5E3DC] dark:border-[#2A2D28] space-y-2">
                 <label htmlFor="inspector-rights" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC]">
-                  Usage rights status
+                  Quyền sử dụng ảnh
                 </label>
                 <select
                   id="inspector-rights"
@@ -293,10 +293,10 @@ export function ImageLibraryView({ onOpenStore }: ImageLibraryViewProps) {
                   onChange={(e) => void handleUpdateRights(selected.image_id, e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
                 >
-                  <option value="permitted">Permitted for publication</option>
-                  <option value="internal_review_only">Internal review only</option>
-                  <option value="rights_unknown">Rights unknown</option>
-                  <option value="restricted">Restricted (do not reuse)</option>
+                  <option value="permitted">Được phép đăng</option>
+                  <option value="internal_review_only">Chỉ dùng nội bộ</option>
+                  <option value="rights_unknown">Chưa rõ quyền sử dụng</option>
+                  <option value="restricted">Không được sử dụng lại</option>
                 </select>
               </div>
             </aside>

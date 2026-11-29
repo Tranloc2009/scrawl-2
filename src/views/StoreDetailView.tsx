@@ -21,15 +21,18 @@ import { StoreMap } from '../components/StoreMap';
 interface StoreDetailViewProps {
   storeId: string;
   onBack: () => void;
+  canSend: boolean;
 }
 
-export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
+export function StoreDetailView({ storeId, onBack, canSend }: StoreDetailViewProps) {
   const [detail, setDetail] = useState<StoreDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedBranchIdx, setSelectedBranchIdx] = useState(0);
+  const [selectedLocationId, setSelectedLocationId] = useState('');
   const [editing, setEditing] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sendingDraft, setSendingDraft] = useState(false);
+  const [reviewUrl, setReviewUrl] = useState('');
 
   // Edit state
   const [editName, setEditName] = useState('');
@@ -56,7 +59,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
       setEditHours(res.store.opening_hours_raw || '');
       setEditPriceRange(res.store.price_range || '');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load store profile.');
+      setError(err instanceof Error ? err.message : 'Không tải được hồ sơ cửa hàng.');
     } finally {
       setLoading(false);
     }
@@ -65,6 +68,34 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
   useEffect(() => {
     void load();
   }, [storeId]);
+
+  const crawlStatus = detail?.crawlJob?.status;
+  const isCrawling = crawlStatus === 'queued' || crawlStatus === 'running';
+  useEffect(() => {
+    if (!isCrawling) return;
+    let active = true;
+    const refresh = window.setInterval(() => {
+      scoutApi.getStoreDetail(storeId).then((result) => {
+        if (active) setDetail(result);
+      }).catch(() => {});
+    }, 2500);
+    return () => { active = false; window.clearInterval(refresh); };
+  }, [isCrawling, storeId]);
+
+  async function sendDraft(locationId: string) {
+    setSendingDraft(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const result = await scoutApi.sendLocalfitDraft(storeId, locationId);
+      setReviewUrl(result.reviewUrl);
+      setFeedback(result.status === 'published' ? 'Chi nhánh này đã được đăng trên Localfit.' : 'Đã gửi bản nháp sang Localfit để duyệt.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không gửi được bản nháp.');
+    } finally {
+      setSendingDraft(false);
+    }
+  }
 
   const handleStatusChange = async (status: 'verified' | 'rejected' | 'needs_correction') => {
     try {
@@ -79,7 +110,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
   const handleVerifyLocation = async () => {
     try {
       await scoutApi.updateStore(storeId, { verifyLocation: true });
-      setFeedback('Store location coordinates verified.');
+      setFeedback('Đã xác nhận vị trí cửa hàng.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Location verification failed.');
@@ -89,7 +120,8 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
   const handleRecrawl = async () => {
     try {
       await scoutApi.recrawlStore(storeId);
-      setFeedback('Website recrawl job queued.');
+      setFeedback('Đã xếp lịch quét lại website.');
+      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to recrawl website.');
     }
@@ -109,7 +141,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
         priceRange: editPriceRange || null,
       });
       setEditing(false);
-      setFeedback('Store profile saved.');
+      setFeedback('Đã lưu hồ sơ cửa hàng.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save store.');
@@ -119,7 +151,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
   const handleSetCover = async (imageId: string) => {
     try {
       await scoutApi.updateImage(imageId, { setCover: true });
-      setFeedback('Cover image updated.');
+      setFeedback('Đã đổi ảnh bìa.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to set cover image.');
@@ -133,24 +165,25 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
   if (!detail) {
     return (
       <div className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-8">
-        <p className="text-sm text-[#B42318]">{error || 'Store not found.'}</p>
+        <p className="text-sm text-[#B42318]">{error || 'Không tìm thấy cửa hàng.'}</p>
         <button type="button" onClick={onBack} className="mt-4 text-xs font-medium text-[#4A5D4E] underline">
-          Back to Explorer
+          Về danh sách cửa hàng
         </button>
       </div>
     );
   }
 
   const { store, locations, socialLinks, contactMethods, shoppingChannels, images, sources, categories, validation } = detail;
-  const activeBranch = locations[selectedBranchIdx] || null;
+  const activeBranch = locations.find((location) => location.location_id === selectedLocationId) ||
+    locations.find((location) => location.latitude !== null && location.longitude !== null) || locations[0] || null;
   const coverImage = images.find((i) => i.is_cover === 1) || images[0] || null;
 
-  const activeLat = activeBranch?.latitude ?? store.latitude;
-  const activeLng = activeBranch?.longitude ?? store.longitude;
+  const activeLat = activeBranch ? activeBranch.latitude : store.latitude;
+  const activeLng = activeBranch ? activeBranch.longitude : store.longitude;
   const activeAddress = activeBranch?.address || store.full_address;
   const activeGoogleMaps =
     activeBranch?.maps_url ||
-    store.google_maps_url ||
+    (!activeBranch && store.google_maps_url) ||
     (typeof activeLat === 'number' && typeof activeLng === 'number'
       ? `https://www.google.com/maps/search/?api=1&query=${activeLat},${activeLng}`
       : null);
@@ -159,9 +192,14 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
   const whatsappContacts = contactMethods.filter((c) => c.contact_type === 'whatsapp');
   const zaloContacts = contactMethods.filter((c) => c.contact_type === 'zalo');
   const emails = contactMethods.filter((c) => c.contact_type === 'business_email');
+  const canSendBranch = Boolean(activeBranch?.address && activeBranch.latitude !== null &&
+    activeBranch.longitude !== null && (phones.length || socialLinks.length) &&
+    !['rejected', 'duplicate'].includes(store.verification_status));
 
   return (
     <div className="space-y-8">
+      {isCrawling && <p role="status" className="text-sm text-[#4A5D4E] dark:text-[#8BA88E]">Đang tìm các trang và chi nhánh. Kết quả sẽ tự cập nhật.</p>}
+      {crawlStatus === 'failed' && <p role="status" className="text-sm text-[#B42318]">Không đọc được website. Kiểm tra đường dẫn hoặc thử quét lại.</p>}
       {/* Top Action Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <button
@@ -170,7 +208,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
           className="inline-flex items-center gap-2 text-xs font-medium text-[#63615B] dark:text-[#9C9A92] hover:text-[#141413] dark:hover:text-[#F2F1EC] self-start"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Discovery Explorer</span>
+          <span>Về kết quả tìm kiếm</span>
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -180,7 +218,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
           >
             <Edit3 className="w-3.5 h-3.5" />
-            <span>Edit Information</span>
+            <span>Sửa thông tin</span>
           </button>
           {store.website && (
             <button
@@ -189,7 +227,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Recrawl Website</span>
+              <span>Quét lại website</span>
             </button>
           )}
           <button
@@ -198,7 +236,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Verify Location</span>
+            <span>Xác nhận vị trí</span>
           </button>
           <button
             type="button"
@@ -206,7 +244,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#B42318] dark:text-[#FCA5A5] bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#FEF3F2] dark:hover:bg-[#3A1614] whitespace-nowrap"
           >
             <XCircle className="w-3.5 h-3.5" />
-            <span>Reject</span>
+            <span>Từ chối</span>
           </button>
           <button
             type="button"
@@ -214,7 +252,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg whitespace-nowrap"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Approve Store</span>
+            <span>Duyệt trong Scout</span>
           </button>
         </div>
       </div>
@@ -243,9 +281,9 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
           ) : (
             <div className="w-full h-full min-h-[340px] flex flex-col items-center justify-center text-[#63615B] dark:text-[#9C9A92] gap-2 p-8 text-center">
               <ImageOff className="w-6 h-6 opacity-60" />
-              <p className="text-sm font-medium">Missing Image</p>
+              <p className="text-sm font-medium">Chưa có ảnh</p>
               <p className="text-xs max-w-xs">
-                No eligible real photography collected from official sources yet. Scout never inserts substitute stock photos.
+                Chưa tìm được ảnh cửa hàng từ nguồn chính thức.
               </p>
             </div>
           )}
@@ -258,7 +296,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
                 {store.verification_status.replace(/_/g, ' ')}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="capitalize">{store.primary_category ? store.primary_category.replace(/-/g, ' ') : 'Unclassified'}</span>
+              <span className="capitalize">{store.primary_category ? store.primary_category.replace(/-/g, ' ') : 'Chưa phân loại'}</span>
               {store.last_verified_at && (
                 <>
                   <span aria-hidden="true">·</span>
@@ -278,23 +316,23 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             {/* Taxonomy & Traits */}
             <dl className="mt-5 grid grid-cols-2 gap-y-3 gap-x-4 text-xs border-t border-[#E5E3DC] dark:border-[#2A2D28] pt-4">
               <div>
-                <dt className="text-[#63615B] dark:text-[#9C9A92]">Price range</dt>
-                <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC]">{store.price_range || 'Unavailable'}</dd>
+                <dt className="text-[#63615B] dark:text-[#9C9A92]">Khoảng giá</dt>
+                <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC]">{store.price_range || 'Chưa có thông tin'}</dd>
               </div>
               <div>
-                <dt className="text-[#63615B] dark:text-[#9C9A92]">Style tags</dt>
+                <dt className="text-[#63615B] dark:text-[#9C9A92]">Phong cách</dt>
                 <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC] capitalize">
-                  {store.styleTags.length ? store.styleTags.join(' · ') : 'Unavailable'}
+                  {store.styleTags.length ? store.styleTags.join(' · ') : 'Chưa có thông tin'}
                 </dd>
               </div>
               <div>
-                <dt className="text-[#63615B] dark:text-[#9C9A92]">Delivery</dt>
-                <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC]">{store.delivery_info || 'Unavailable'}</dd>
+                <dt className="text-[#63615B] dark:text-[#9C9A92]">Giao hàng</dt>
+                <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC]">{store.delivery_info || 'Chưa có thông tin'}</dd>
               </div>
               <div>
-                <dt className="text-[#63615B] dark:text-[#9C9A92]">Services</dt>
+                <dt className="text-[#63615B] dark:text-[#9C9A92]">Dịch vụ</dt>
                 <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC]">
-                  {store.services.length ? store.services.join(' · ') : 'Unavailable'}
+                  {store.services.length ? store.services.join(' · ') : 'Chưa có thông tin'}
                 </dd>
               </div>
             </dl>
@@ -303,19 +341,19 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
           {/* Transparent Separated Scores (NOT combined) */}
           <div className="grid grid-cols-3 gap-3 pt-4 border-t border-[#E5E3DC] dark:border-[#2A2D28]">
             <div>
-              <p className="text-[11px] text-[#63615B] dark:text-[#9C9A92]">Data quality</p>
+              <p className="text-[11px] text-[#63615B] dark:text-[#9C9A92]">Chất lượng dữ liệu</p>
               <p className="text-lg font-mono tabular-nums font-medium text-[#141413] dark:text-[#F2F1EC]">
                 {store.data_quality_score}/100
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-[#63615B] dark:text-[#9C9A92]">Discovery</p>
+              <p className="text-[11px] text-[#63615B] dark:text-[#9C9A92]">Khám phá</p>
               <p className="text-lg font-mono tabular-nums font-medium text-[#141413] dark:text-[#F2F1EC]">
                 {store.discovery_score}/100
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-[#63615B] dark:text-[#9C9A92]">Verification</p>
+              <p className="text-[11px] text-[#63615B] dark:text-[#9C9A92]">Xác minh</p>
               <p className="text-lg font-mono tabular-nums font-medium text-[#141413] dark:text-[#F2F1EC]">
                 {store.verification_confidence}/100
               </p>
@@ -330,44 +368,44 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
           onSubmit={handleSaveEdit}
           className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4"
         >
-          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Edit Store Profile</h2>
+          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Sửa hồ sơ cửa hàng</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium mb-1">Store Name</label>
+              <label className="block text-xs font-medium mb-1">Tên cửa hàng</label>
               <input value={editName} onChange={(e) => setEditName(e.target.value)} required className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Opening Hours</label>
+              <label className="block text-xs font-medium mb-1">Giờ mở cửa</label>
               <input value={editHours} onChange={(e) => setEditHours(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg" />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium mb-1">Full Street Address</label>
+              <label className="block text-xs font-medium mb-1">Địa chỉ đầy đủ</label>
               <input value={editAddress} onChange={(e) => setEditAddress(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">District</label>
+              <label className="block text-xs font-medium mb-1">Quận hoặc phường</label>
               <input value={editDistrict} onChange={(e) => setEditDistrict(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">City</label>
+              <label className="block text-xs font-medium mb-1">Thành phố</label>
               <input value={editCity} onChange={(e) => setEditCity(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Country</label>
+              <label className="block text-xs font-medium mb-1">Quốc gia</label>
               <input value={editCountry} onChange={(e) => setEditCountry(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg" />
             </div>
             <div>
-              <label className="block text-xs font-medium mb-1">Price Range</label>
+              <label className="block text-xs font-medium mb-1">Khoảng giá</label>
               <input value={editPriceRange} onChange={(e) => setEditPriceRange(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg" />
             </div>
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium mb-1">Description</label>
+              <label className="block text-xs font-medium mb-1">Mô tả</label>
               <textarea rows={3} value={editDescription} onChange={(e) => setEditDescription(e.target.value)} className="w-full px-3 py-2 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg" />
             </div>
           </div>
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={() => setEditing(false)} className="px-4 py-2 text-xs text-[#63615B]">Cancel</button>
-            <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#4A5D4E] rounded-lg">Save Changes</button>
+            <button type="button" onClick={() => setEditing(false)} className="px-4 py-2 text-xs text-[#63615B]">Hủy</button>
+            <button type="submit" className="px-4 py-2 text-xs font-medium text-white bg-[#4A5D4E] rounded-lg">Lưu thay đổi</button>
           </div>
         </form>
       )}
@@ -375,16 +413,16 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
       {/* 6 Separate Completeness Indicators */}
       <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6">
         <h2 className="text-base font-medium text-[#141413] dark:text-[#F2F1EC] mb-4">
-          Profile Completeness Breakdown
+          Mức đầy đủ của hồ sơ
         </h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
           {[
-            { label: 'Location', val: store.completeness_location },
-            { label: 'Contact', val: store.completeness_contact },
-            { label: 'Social Media', val: store.completeness_social },
-            { label: 'Shopping', val: store.completeness_shopping },
-            { label: 'Images', val: store.completeness_image },
-            { label: 'Overall', val: store.completeness_overall },
+            { label: 'Vị trí', val: store.completeness_location },
+            { label: 'Liên hệ', val: store.completeness_contact },
+            { label: 'Mạng xã hội', val: store.completeness_social },
+            { label: 'Mua hàng', val: store.completeness_shopping },
+            { label: 'Ảnh', val: store.completeness_image },
+            { label: 'Tổng thể', val: store.completeness_overall },
           ].map((c) => (
             <div key={c.label} className="space-y-1.5">
               <div className="flex justify-between text-xs">
@@ -407,30 +445,41 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             <div className="flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#4A5D4E] dark:text-[#8BA88E]" />
               <h2 id="section-location" className="text-xl font-medium text-[#141413] dark:text-[#F2F1EC]">
-                Location
+                Vị trí
               </h2>
             </div>
 
             {locations.length > 1 && (
               <div className="flex items-center gap-2">
                 <label htmlFor="branch-select" className="text-xs text-[#63615B] dark:text-[#9C9A92]">
-                  Branch ({locations.length})
+                  Chi nhánh ({locations.length})
                 </label>
                 <select
                   id="branch-select"
-                  value={selectedBranchIdx}
-                  onChange={(e) => setSelectedBranchIdx(Number(e.target.value))}
+                  value={activeBranch?.location_id}
+                  onChange={(e) => { setSelectedLocationId(e.target.value); setReviewUrl(''); setFeedback(null); }}
                   className="px-3 py-1.5 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
                 >
                   {locations.map((loc, idx) => (
-                    <option key={loc.location_id} value={idx}>
-                      {loc.branch_name || `Branch ${idx + 1}`} — {loc.district || loc.city || 'Location'}
+                    <option key={loc.location_id} value={loc.location_id}>
+                      {loc.branch_name || `Chi nhánh ${idx + 1}`} — {loc.address || 'Chưa có địa chỉ'}
                     </option>
                   ))}
                 </select>
               </div>
             )}
           </div>
+          {canSend && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" disabled={!canSendBranch || sendingDraft || isCrawling}
+                onClick={() => activeBranch && void sendDraft(activeBranch.location_id)}
+                className="rounded-lg bg-[#345341] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+                {sendingDraft ? 'Đang gửi…' : 'Gửi bản nháp sang Localfit'}
+              </button>
+              {reviewUrl && <a href={reviewUrl} target="_blank" rel="noreferrer" className="text-sm underline">Mở trang duyệt Localfit</a>}
+              {!canSendBranch && <p className="text-xs">Chọn chi nhánh có địa chỉ, tọa độ và số điện thoại hoặc mạng xã hội.</p>}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-7">
@@ -465,39 +514,39 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             <div className="lg:col-span-5 flex flex-col justify-between space-y-4 text-sm">
               <dl className="space-y-3 text-xs">
                 <div>
-                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Full street address</dt>
+                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Địa chỉ đầy đủ</dt>
                   <dd className="mt-0.5 text-sm font-medium text-[#141413] dark:text-[#F2F1EC]">
-                    {activeAddress || 'Unavailable'}
+                    {activeAddress || 'Chưa có thông tin'}
                   </dd>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <dt className="text-[#63615B] dark:text-[#9C9A92]">City / District</dt>
+                    <dt className="text-[#63615B] dark:text-[#9C9A92]">Thành phố, khu vực</dt>
                     <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC]">
                       {[activeBranch?.district || store.district, activeBranch?.city || store.city, activeBranch?.country || store.country]
                         .filter(Boolean)
-                        .join(', ') || 'Unavailable'}
+                        .join(', ') || 'Chưa có thông tin'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#63615B] dark:text-[#9C9A92]">Store format</dt>
+                    <dt className="text-[#63615B] dark:text-[#9C9A92]">Loại cửa hàng</dt>
                     <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC]">
-                      {store.is_online_only ? 'Online-only store' : 'Physical storefront'}
+                      {store.is_online_only ? 'Chỉ bán online' : 'Có cửa hàng'}
                     </dd>
                   </div>
                 </div>
                 <div>
-                  <dt className="text-[#63615B] dark:text-[#9C9A92]">GPS coordinates & precision</dt>
+                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Tọa độ GPS và độ chính xác</dt>
                   <dd className="mt-0.5 font-mono tabular-nums text-[#141413] dark:text-[#F2F1EC]">
                     {typeof activeLat === 'number' && typeof activeLng === 'number'
-                      ? `${activeLat.toFixed(6)}, ${activeLng.toFixed(6)} · ${(activeBranch?.coordinate_precision || store.coordinate_precision).replace(/_/g, ' ')}`
-                      : 'Unavailable'}
+                      ? `${activeLat.toFixed(6)}, ${activeLng.toFixed(6)} · ${(activeBranch?.coordinate_precision || store.coordinate_precision) === 'exact_storefront' ? 'Vị trí cửa hàng' : 'Vị trí gần đúng'}`
+                      : 'Chưa có thông tin'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Opening hours</dt>
+                  <dt className="text-[#63615B] dark:text-[#9C9A92]">Giờ mở cửa</dt>
                   <dd className="mt-0.5 font-medium text-[#141413] dark:text-[#F2F1EC]">
-                    {activeBranch?.opening_hours || store.opening_hours_raw || 'Unavailable'}
+                    {activeBranch?.opening_hours || store.opening_hours_raw || 'Chưa có thông tin'}
                   </dd>
                 </div>
               </dl>
@@ -510,11 +559,11 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg whitespace-nowrap"
                   >
-                    <span>Open in Google Maps</span>
+                    <span>Mở Google Maps</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 ) : (
-                  <span className="text-xs text-[#63615B] dark:text-[#9C9A92]">Google Maps link unavailable</span>
+                  <span className="text-xs text-[#63615B] dark:text-[#9C9A92]">Chưa có link Google Maps</span>
                 )}
                 {(activeBranch?.osm_url || store.osm_url) && (
                   <a
@@ -523,10 +572,11 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-[#141413] dark:text-[#F2F1EC] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
                   >
-                    <span>OpenStreetMap Source</span>
+                    <span>Nguồn OpenStreetMap</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}
+                {activeBranch?.source_url && <a href={activeBranch.source_url} target="_blank" rel="noreferrer" className="text-xs underline">Nguồn địa chỉ</a>}
               </div>
             </div>
           </div>
@@ -537,13 +587,13 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
           <div className="flex items-center gap-2">
             <Share2 className="w-4 h-4 text-[#4A5D4E] dark:text-[#8BA88E]" />
             <h2 id="section-social" className="text-xl font-medium text-[#141413] dark:text-[#F2F1EC]">
-              Social Media
+              Mạng xã hội
             </h2>
           </div>
 
           {socialLinks.length === 0 ? (
             <p className="text-xs text-[#63615B] dark:text-[#9C9A92] py-6">
-              No verified public social accounts discovered yet. Unavailable fields are never fabricated.
+              Chưa tìm được tài khoản mạng xã hội công khai.
             </p>
           ) : (
             <div className="divide-y divide-[#E5E3DC] dark:divide-[#2A2D28]">
@@ -564,7 +614,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-xs font-medium text-[#4A5D4E] dark:text-[#8BA88E] hover:underline whitespace-nowrap shrink-0"
                   >
-                    <span>Open profile</span>
+                    <span>Mở trang</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
@@ -578,13 +628,13 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
           <div className="flex items-center gap-2">
             <Phone className="w-4 h-4 text-[#4A5D4E] dark:text-[#8BA88E]" />
             <h2 id="section-contact" className="text-xl font-medium text-[#141413] dark:text-[#F2F1EC]">
-              Contact
+              Liên hệ
             </h2>
           </div>
 
           {contactMethods.length === 0 ? (
             <p className="text-xs text-[#63615B] dark:text-[#9C9A92] py-6">
-              No public business phone numbers, WhatsApp, Zalo, or business email discovered yet.
+              Chưa tìm được số điện thoại, Zalo, WhatsApp hoặc email công khai.
             </p>
           ) : (
             <div className="divide-y divide-[#E5E3DC] dark:divide-[#2A2D28]">
@@ -603,7 +653,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#4A5D4E] dark:text-[#8BA88E] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
                   >
                     <Phone className="w-3 h-3" />
-                    <span>Call</span>
+                    <span>Gọi</span>
                   </a>
                 </div>
               ))}
@@ -638,7 +688,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#4A5D4E] dark:text-[#8BA88E] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg whitespace-nowrap"
                   >
-                    <span>Open Zalo</span>
+                    <span>Mở Zalo</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
@@ -647,7 +697,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
               {emails.map((em) => (
                 <div key={em.id} className="py-3 flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">Business Email</p>
+                    <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">Email cửa hàng</p>
                     <p className="text-sm font-mono text-[#141413] dark:text-[#F2F1EC] truncate">{em.normalized_value}</p>
                   </div>
                   <a
@@ -669,17 +719,17 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             <div className="flex items-center gap-2">
               <ShoppingBag className="w-4 h-4 text-[#4A5D4E] dark:text-[#8BA88E]" />
               <h2 id="section-shopping" className="text-xl font-medium text-[#141413] dark:text-[#F2F1EC]">
-                Shopping Channels
+                Kênh mua hàng
               </h2>
             </div>
             <span className="text-xs text-[#63615B] dark:text-[#9C9A92]">
-              {store.online_shopping_available ? 'Online shopping available' : 'In-store / unconfirmed online checkout'}
+              {store.online_shopping_available ? 'Có bán online' : 'Tại cửa hàng hoặc chưa xác nhận bán online'}
             </span>
           </div>
 
           {shoppingChannels.length === 0 && !store.website ? (
             <p className="text-xs text-[#63615B] dark:text-[#9C9A92] py-4">
-              No official website or marketplace channels recorded yet.
+              Chưa có website chính thức hoặc kênh bán hàng.
             </p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -704,9 +754,9 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
                   >
                     <span>
                       {ch.channel_type === 'official_website'
-                        ? 'Visit official website'
+                        ? 'Mở website chính thức'
                         : ch.channel_type === 'online_ordering'
-                        ? 'Open online store'
+                        ? 'Mở gian hàng'
                         : `Open ${ch.channel_name}`}
                     </span>
                     <ExternalLink className="w-3 h-3" />
@@ -725,13 +775,13 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
             Collected Image Gallery ({images.length})
           </h2>
           <span className="text-xs text-[#63615B] dark:text-[#9C9A92]">
-            Processed locally via Sharp · SHA-256 & perceptual dHash tracked
+            Ảnh đã được tối ưu và kiểm tra trùng.
           </span>
         </div>
 
         {images.length === 0 ? (
           <p className="text-xs text-[#63615B] dark:text-[#9C9A92] py-6">
-            Missing Image — no images have been collected for this store.
+            Chưa thu thập được ảnh cửa hàng.
           </p>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -759,7 +809,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
                       onClick={() => void handleSetCover(img.image_id)}
                       className="text-[#4A5D4E] dark:text-[#8BA88E] font-medium hover:underline"
                     >
-                      Set as cover
+                      Đặt làm ảnh bìa
                     </button>
                   )}
                 </div>
@@ -773,7 +823,7 @@ export function StoreDetailView({ storeId, onBack }: StoreDetailViewProps) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
           <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">
-            Classification Rules & Automated Validation
+            Quy tắc phân loại và kiểm tra tự động
           </h2>
           {categories.length > 0 && (
             <div className="space-y-2 pb-4 border-b border-[#E5E3DC] dark:border-[#2A2D28]">

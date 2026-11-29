@@ -30,7 +30,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
         onAuthenticated(res.user);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      setError(err instanceof Error ? err.message : 'Không thể đăng nhập.');
     } finally {
       setSubmitting(false);
     }
@@ -44,12 +44,12 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
             Localfit Scout Engine
           </p>
           <h1 className="text-3xl font-medium tracking-tight text-[#141413] dark:text-[#F2F1EC]">
-            {status.setupRequired ? 'Claim Administrator Access' : 'Operator Sign In'}
+            {status.setupRequired ? 'Tạo tài khoản quản trị' : 'Đăng nhập Scout'}
           </h1>
           <p className="mt-2 text-sm text-[#63615B] dark:text-[#9C9A92] leading-relaxed">
             {status.setupRequired
-              ? 'Create the initial administrator account to secure discovery campaigns, crawler jobs, and Localfit exports.'
-              : 'Authenticate to access the independent fashion discovery and data validation workspace.'}
+              ? 'Tạo tài khoản quản trị để bắt đầu tìm và duyệt cửa hàng.'
+              : 'Đăng nhập để tìm kiếm và kiểm tra dữ liệu cửa hàng.'}
           </p>
         </div>
 
@@ -57,7 +57,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
           {status.setupRequired && (
             <div>
               <label htmlFor="scout-name" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1.5">
-                Full name
+                Họ và tên
               </label>
               <input
                 id="scout-name"
@@ -66,7 +66,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
                 minLength={2}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="Editorial Operations Lead"
+                placeholder="Người phụ trách dữ liệu"
                 className="w-full px-3.5 py-2.5 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg text-[#141413] dark:text-[#F2F1EC] focus:outline-none focus:border-[#4A5D4E] dark:focus:border-[#8BA88E]"
               />
             </div>
@@ -74,7 +74,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
 
           <div>
             <label htmlFor="scout-email" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1.5">
-              Work email
+              Email
             </label>
             <input
               id="scout-email"
@@ -89,7 +89,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
 
           <div>
             <label htmlFor="scout-password" className="block text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-1.5">
-              {status.setupRequired ? 'Administrator password (min 8 chars)' : 'Password'}
+              {status.setupRequired ? 'Mật khẩu quản trị (ít nhất 8 ký tự)' : 'Mật khẩu'}
             </label>
             <input
               id="scout-password"
@@ -98,7 +98,7 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
               minLength={status.setupRequired ? 8 : 1}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter password"
+              placeholder="Nhập mật khẩu"
               className="w-full px-3.5 py-2.5 text-sm bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg text-[#141413] dark:text-[#F2F1EC] focus:outline-none focus:border-[#4A5D4E] dark:focus:border-[#8BA88E]"
             />
           </div>
@@ -115,15 +115,15 @@ export function AuthGate({ status, onAuthenticated }: AuthGateProps) {
             className="w-full mt-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] dark:bg-[#5E7663] dark:hover:bg-[#4E6453] rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap"
           >
             {status.setupRequired ? <ShieldCheck className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-            <span>{submitting ? 'Verifying...' : status.setupRequired ? 'Claim Admin & Open Workspace' : 'Sign In'}</span>
+            <span>{submitting ? 'Đang xác thực…' : status.setupRequired ? 'Tạo tài khoản và mở Scout' : 'Đăng nhập'}</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
 
         <div className="mt-6 pt-5 border-t border-[#E5E3DC] dark:border-[#2A2D28] text-xs text-[#63615B] dark:text-[#9C9A92]">
           {status.envOverrideActive
-            ? 'Environment passcode override is active on this server.'
-            : 'Credentials are hashed server-side with scrypt and sessions stay strictly in memory.'}
+            ? 'Bản thử dùng mật khẩu quản trị cục bộ.'
+            : 'Mật khẩu được lưu dưới dạng mã băm.'}
         </div>
       </div>
     </div>

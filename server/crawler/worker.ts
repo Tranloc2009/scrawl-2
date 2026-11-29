@@ -10,6 +10,7 @@ import { extractDomain, normalizeStoreName, scanDuplicatesForStore } from '../co
 import { normalizePhoneNumber, inferCountryCodeFromHint, type ExtractedImageCandidate } from '../core/extractors';
 import { downloadAndCollectImages } from '../core/imagePipeline';
 import { expandDiscoveryQueries } from '../core/keywordExpander';
+import { addressKey, explicitCity, isStoreDescription } from '../core/branchDiscovery';
 import { slugify } from '../core/localfitExport';
 import { validateStoreRecord } from '../core/validation';
 import {
@@ -624,14 +625,17 @@ export class ScoutWorkerEngine {
     const report = await crawlStoreWebsite({
       url,
       countryHint: (store.country as string | null) || null,
-      maxDepth: campaign?.crawl_depth ?? 2,
-      maxPages: Math.min(5, campaign?.max_pages ?? 4),
+      maxDepth: campaign?.crawl_depth ?? 3,
+      maxPages: campaign?.max_pages ?? 10,
       config: this.config,
     });
+    if (!report.pages.length) {
+      throw new Error(report.errors.at(-1) || 'Không đọc được trang công khai nào.');
+    }
 
     const allPageText: string[] = [];
     const allImageCandidates: ExtractedImageCandidate[] = [];
-    let bestDescription: string | null = (store.description as string | null) || null;
+    let bestDescription: string | null = isStoreDescription(store.description) ? store.description : null;
     let bestSiteName: string | null = null;
     let bestCanonical: string | null = (store.canonical_url as string | null) || null;
     let bestPriceRange: string | null = (store.price_range as string | null) || null;
@@ -639,6 +643,14 @@ export class ScoutWorkerEngine {
     let bestDelivery: string | null = (store.delivery_info as string | null) || null;
     let onlineShopping = Boolean(store.online_shopping_available);
     const servicesSet = new Set<string>(JSON.parse(String(store.services_json || '[]')));
+    const knownAddresses = new Map((this.db.prepare(
+      'SELECT location_id, address, latitude FROM store_locations WHERE store_id = ?'
+    ).all(storeId) as Array<{location_id: string; address: string; latitude: number | null}>)
+      .filter((row) => row.address).map((row) => [addressKey(row.address), row]));
+    const checkedAddresses = new Set<string>();
+    let geocodesLeft = 4;
+    let hasPrimaryCoordinates = typeof store.latitude === 'number' && typeof store.longitude === 'number';
+    let hasPrimaryAddress = Boolean(store.full_address);
 
     for (const page of report.pages) {
       this.db
@@ -665,7 +677,7 @@ export class ScoutWorkerEngine {
 
       if (ext.siteName && !bestSiteName) bestSiteName = ext.siteName;
       if (ext.canonicalUrl && !bestCanonical) bestCanonical = ext.canonicalUrl;
-      if (ext.description && (!bestDescription || ext.description.length > bestDescription.length)) {
+      if (isStoreDescription(ext.description) && (!bestDescription || page.pageType === 'homepage')) {
         bestDescription = ext.description;
       }
       if (ext.priceRange && !bestPriceRange) bestPriceRange = ext.priceRange;
@@ -733,16 +745,21 @@ export class ScoutWorkerEngine {
 
       // Save discovered branch locations + geocode via Nominatim if coordinates missing
       for (const loc of ext.locations) {
+        const key = addressKey(loc.address);
+        const existing = knownAddresses.get(key);
+        if (existing?.latitude != null || (checkedAddresses.has(key) && loc.latitude === null)) continue;
+        checkedAddresses.add(key);
         let lat = loc.latitude;
         let lng = loc.longitude;
         let precision = loc.coordinatePrecision;
         let osmUrl: string | null = null;
         let geocoder: string | null = null;
 
-        if (lat === null || lng === null) {
+        if ((lat === null || lng === null) && geocodesLeft > 0) {
+          geocodesLeft--;
           const geo = await geocodeAddressNominatim(
             loc.address,
-            loc.city || (store.city as string | null),
+            explicitCity(loc.address) ? null : loc.city || (store.city as string | null),
             loc.country || (store.country as string | null),
             this.config.userAgent
           );
@@ -755,13 +772,18 @@ export class ScoutWorkerEngine {
           }
         }
 
-        const mapsUrl =
+        const mapsUrl = loc.mapUrl || (
           lat !== null && lng !== null
             ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
-            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.address)}`;
+            : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.address)}`);
 
-        const locId = `loc_${crypto.randomUUID().slice(0, 10)}`;
-        this.db
+        const locId = existing?.location_id || `loc_${crypto.randomUUID().slice(0, 10)}`;
+        if (existing) {
+          if (lat === null || lng === null) continue;
+          this.db.prepare(`UPDATE store_locations SET latitude = ?, longitude = ?, maps_url = ?, osm_url = ?,
+            coordinate_precision = ?, source_url = ?, branch_name = COALESCE(?, branch_name), last_checked_at = datetime('now')
+            WHERE location_id = ?`).run(lat, lng, mapsUrl, osmUrl, precision, loc.sourceUrl, loc.branchName, locId);
+        } else this.db
           .prepare(
             `INSERT INTO store_locations (
               location_id, store_id, branch_name, address, country, province, city, district,
@@ -776,7 +798,7 @@ export class ScoutWorkerEngine {
             loc.address,
             loc.country || store.country || null,
             loc.province || store.province || null,
-            loc.city || store.city || null,
+            loc.city || explicitCity(loc.address) || store.city || null,
             loc.district || store.district || null,
             lat,
             lng,
@@ -787,6 +809,7 @@ export class ScoutWorkerEngine {
             loc.confidenceLevel,
             loc.sourceUrl
           );
+        knownAddresses.set(key, { location_id: locId, address: loc.address, latitude: lat });
 
         this.db
           .prepare(
@@ -805,15 +828,16 @@ export class ScoutWorkerEngine {
           );
 
         // Fill primary store address/coordinates if previously empty
-        if (!store.full_address) {
+        if (!hasPrimaryAddress || (!hasPrimaryCoordinates && lat !== null && lng !== null)) {
           this.db
             .prepare(
-              `UPDATE stores SET full_address = ?, latitude = COALESCE(latitude, ?), longitude = COALESCE(longitude, ?),
-               coordinate_precision = CASE WHEN coordinate_precision = 'none' THEN ? ELSE coordinate_precision END,
-               google_maps_url = COALESCE(google_maps_url, ?), osm_url = COALESCE(osm_url, ?)
+              `UPDATE stores SET full_address = ?, latitude = ?, longitude = ?,
+               coordinate_precision = ?, google_maps_url = ?, osm_url = ?
                WHERE id = ?`
             )
             .run(loc.address, lat, lng, precision, mapsUrl, osmUrl, storeId);
+          hasPrimaryAddress = true;
+          hasPrimaryCoordinates = lat !== null && lng !== null;
         }
       }
     }

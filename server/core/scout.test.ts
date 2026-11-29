@@ -6,6 +6,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { classifyFashionStore, computeStoreScores } from './classifier';
 import { extractPageIntelligence, normalizePhoneNumber, classifyImageType } from './extractors';
+import { isAccessPage, isStoreDescription } from './branchDiscovery';
 import {
   evaluateDuplicatePair,
   mergeDuplicateStores,
@@ -149,6 +150,28 @@ test('HTML extractor parses JSON-LD, Open Graph, social profiles, E.164 phone, S
   assert.ok(extracted.images.some((img) => img.imageType === 'interior'));
   assert.ok(extracted.subpages.some((p) => p.pageType === 'about'));
   assert.ok(extracted.subpages.some((p) => p.pageType === 'locations'));
+});
+
+test('Vietnamese branch links are prioritized and paired with the correct numbered map', () => {
+  const html = `<a href="/collections/new">Sản phẩm</a><a href="/branches/nguyen-trai">Chi nhánh</a>
+    <div class="branch-grid">
+      <div class="details">
+        <div class="panel panel--1"><p class="panel-name">Nguyễn Trãi</p><p setting-id="s1_address">139E Nguyễn Trãi, Bến Thành, Hồ Chí Minh</p></div>
+        <div class="panel panel--2"><p class="panel-name">Cần Thơ</p><p setting-id="s2_address">45 Mậu Thân, Ninh Kiều, Cần Thơ</p></div>
+      </div>
+      <div class="map map--2"><iframe data-src="https://www.google.com/maps?q=10.029,105.774"></iframe></div>
+      <div class="map map--1"><iframe data-src="https://www.google.com/maps/embed?pb=!2d106.689!3d10.768"></iframe></div>
+    </div>`;
+  const result = extractPageIntelligence(html, 'https://shop.example/', 'VN');
+  assert.equal(result.subpages[0].pageType, 'locations');
+  assert.deepEqual(result.locations.map((location) => [location.branchName, location.latitude, location.coordinatePrecision, location.city]), [
+    ['Nguyễn Trãi', 10.768, 'approximate_area', 'Ho Chi Minh City'],
+    ['Cần Thơ', 10.029, 'exact_storefront', 'Cần Thơ'],
+  ]);
+  assert.equal(isAccessPage('<title>Access denied</title>'), true);
+  assert.equal(isAccessPage('<title>Thời trang Levents</title>'), false);
+  assert.equal(isStoreDescription('Trang giới thiệu giúp khách hàng hiểu rõ hơn về cửa hàng của bạn.'), false);
+  assert.equal(isStoreDescription('Cửa hàng thời trang đường phố tại TP.HCM.'), true);
 });
 
 test('Phone normalization and image type rules behave deterministically', () => {

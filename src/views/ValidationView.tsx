@@ -8,12 +8,12 @@ interface ValidationViewProps {
 }
 
 const STATUS_TABS: Array<{ key: string; label: string }> = [
-  { key: 'pending', label: 'Pending' },
-  { key: 'verified', label: 'Verified' },
+  { key: 'pending', label: 'Chờ duyệt' },
+  { key: 'verified', label: 'Đã xác minh' },
   { key: 'needs_correction', label: 'Needs Correction' },
-  { key: 'incomplete', label: 'Incomplete' },
+  { key: 'incomplete', label: 'Thiếu thông tin' },
   { key: 'duplicate', label: 'Duplicate Queue' },
-  { key: 'rejected', label: 'Rejected' },
+  { key: 'rejected', label: 'Đã từ chối' },
 ];
 
 export function ValidationView({ onOpenStore }: ValidationViewProps) {
@@ -84,10 +84,10 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-medium tracking-tight text-[#141413] dark:text-[#F2F1EC]">
-          Data Validation & Duplicate Review
+          Kiểm tra dữ liệu và hồ sơ trùng
         </h1>
         <p className="mt-1 text-sm text-[#63615B] dark:text-[#9C9A92]">
-          Human-in-the-loop editorial governance. Records are never auto-verified merely from HTTP 200 reachability.
+          So sánh nguồn và xác minh trước khi duyệt hồ sơ.
         </p>
       </div>
 
@@ -129,7 +129,7 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
       ) : activeTab === 'duplicate' ? (
         duplicates.length === 0 ? (
           <div className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-10 text-center text-sm text-[#63615B] dark:text-[#9C9A92]">
-            No pending duplicate pairs require side-by-side review.
+            Không có cặp cửa hàng nào đang chờ đối chiếu.
           </div>
         ) : (
           <div className="space-y-4">
@@ -152,14 +152,14 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
                     onClick={() => void handleDismissDuplicate(dup.id)}
                     className="text-xs text-[#63615B] hover:text-[#141413] dark:hover:text-[#F2F1EC] underline"
                   >
-                    Not a duplicate
+                    Không trùng
                   </button>
                 </div>
 
                 {/* Side-by-side comparison */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2 text-xs">
-                    <p className="text-[11px] font-mono text-[#63615B] dark:text-[#9C9A92]">Candidate A</p>
+                    <p className="text-[11px] font-mono text-[#63615B] dark:text-[#9C9A92]">Cửa hàng A</p>
                     <h3 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">{dup.store_a_name}</h3>
                     <p className="text-[#63615B] dark:text-[#9C9A92]">{dup.store_a_address || 'Address unavailable'}</p>
                     <p className="font-mono text-[#63615B] dark:text-[#9C9A92]">{dup.store_a_website || 'No website'}</p>
@@ -170,20 +170,20 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
                         onClick={() => void handleMerge(dup.store_a_id, dup.store_b_id)}
                         className="px-3 py-1.5 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg whitespace-nowrap"
                       >
-                        Keep A & Merge B
+                        Giữ A và gộp B
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenStore(dup.store_a_id)}
                         className="px-3 py-1.5 text-xs border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
                       >
-                        Inspect A
+                        Xem A
                       </button>
                     </div>
                   </div>
 
                   <div className="space-y-2 text-xs md:border-l md:border-[#E5E3DC] md:dark:border-[#2A2D28] md:pl-6">
-                    <p className="text-[11px] font-mono text-[#63615B] dark:text-[#9C9A92]">Candidate B</p>
+                    <p className="text-[11px] font-mono text-[#63615B] dark:text-[#9C9A92]">Cửa hàng B</p>
                     <h3 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">{dup.store_b_name}</h3>
                     <p className="text-[#63615B] dark:text-[#9C9A92]">{dup.store_b_address || 'Address unavailable'}</p>
                     <p className="font-mono text-[#63615B] dark:text-[#9C9A92]">{dup.store_b_website || 'No website'}</p>
@@ -194,14 +194,14 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
                         onClick={() => void handleMerge(dup.store_b_id, dup.store_a_id)}
                         className="px-3 py-1.5 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg whitespace-nowrap"
                       >
-                        Keep B & Merge A
+                        Giữ B và gộp A
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenStore(dup.store_b_id)}
                         className="px-3 py-1.5 text-xs border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
                       >
-                        Inspect B
+                        Xem B
                       </button>
                     </div>
                   </div>
@@ -219,11 +219,11 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#E5E3DC] dark:border-[#2A2D28] text-[11px] font-medium text-[#63615B] dark:text-[#9C9A92]">
-                <th className="py-3 px-4">Store</th>
-                <th className="py-3 px-4">Address & GPS</th>
-                <th className="py-3 px-4 text-right">Completeness</th>
-                <th className="py-3 px-4 text-right">Confidence</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">Cửa hàng</th>
+                <th className="py-3 px-4">Địa chỉ và GPS</th>
+                <th className="py-3 px-4 text-right">Mức đầy đủ</th>
+                <th className="py-3 px-4 text-right">Độ tin cậy</th>
+                <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E3DC] dark:divide-[#2A2D28] text-xs">
@@ -238,7 +238,7 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
                       {s.name}
                     </button>
                     <div className="text-[11px] text-[#63615B] dark:text-[#9C9A92] mt-0.5 flex items-center gap-2">
-                      <span className="capitalize">{s.primary_category?.replace(/-/g, ' ') || 'Unclassified'}</span>
+                      <span className="capitalize">{s.primary_category?.replace(/-/g, ' ') || 'Chưa phân loại'}</span>
                       <span>·</span>
                       <span>{s.image_count} img</span>
                       {s.website && (
@@ -271,7 +271,7 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium border border-[#DCD9D0] dark:border-[#2E312C] rounded-md hover:bg-[#F3F1EC] dark:hover:bg-[#222521] whitespace-nowrap"
                       >
                         <ShieldCheck className="w-3 h-3" />
-                        <span>Verify Loc</span>
+                        <span>Xác nhận vị trí</span>
                       </button>
                       <button
                         type="button"
@@ -280,7 +280,7 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-md whitespace-nowrap"
                       >
                         <CheckCircle2 className="w-3 h-3" />
-                        <span>Approve</span>
+                        <span>Duyệt</span>
                       </button>
                       <button
                         type="button"
@@ -289,7 +289,7 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
                         className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#B42318] dark:text-[#FCA5A5] border border-[#DCD9D0] dark:border-[#2E312C] rounded-md hover:bg-[#FEF3F2] dark:hover:bg-[#3A1614] whitespace-nowrap"
                       >
                         <XCircle className="w-3 h-3" />
-                        <span>Reject</span>
+                        <span>Từ chối</span>
                       </button>
                     </div>
                   </td>

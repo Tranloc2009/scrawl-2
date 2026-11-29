@@ -100,6 +100,11 @@ export const scoutApi = {
     );
   },
   getStoreDetail: (id: string) => apiFetch<StoreDetailResponse>(`/stores/${encodeURIComponent(id)}`),
+  sendLocalfitDraft: (id: string, locationId: string) =>
+    apiFetch<{ id: string; status: 'draft' | 'published'; reviewUrl: string }>(`/stores/${encodeURIComponent(id)}/localfit-draft`, {
+      method: 'POST',
+      body: JSON.stringify({ locationId }),
+    }),
   updateStore: (id: string, body: Record<string, unknown>) =>
     apiFetch<{ ok: boolean }>(`/stores/${encodeURIComponent(id)}`, {
       method: 'PATCH',

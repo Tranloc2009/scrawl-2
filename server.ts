@@ -53,8 +53,9 @@ async function startServer() {
     });
   }
 
-  const server = app.listen(config.port, '0.0.0.0', () => {
-    console.log(`[Localfit Scout Engine] Server listening on http://0.0.0.0:${config.port}`);
+  const host = process.env.LOCALFIT_SCOUT_URL ? '127.0.0.1' : '0.0.0.0';
+  const server = app.listen(config.port, host, () => {
+    console.log(`[Localfit Scout Engine] Server listening on http://${host}:${config.port}`);
   });
 
   const gracefulShutdown = (signal: string) => {

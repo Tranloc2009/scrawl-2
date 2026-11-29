@@ -87,10 +87,10 @@ export function ExportCenterView() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-medium tracking-tight text-[#141413] dark:text-[#F2F1EC]">
-            Localfit Export Center
+            Xuất dữ liệu Localfit
           </h1>
           <p className="mt-1 text-sm text-[#63615B] dark:text-[#9C9A92]">
-            Exports verified stores strictly validated against the read-only Localfit Shop schema (Tranloc2009/fashion-map).
+            Xuất các cửa hàng đã duyệt theo định dạng Localfit.
           </p>
         </div>
 
@@ -102,7 +102,7 @@ export function ExportCenterView() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] disabled:opacity-50 whitespace-nowrap"
           >
             <FileJson className="w-3.5 h-3.5" />
-            <span>{downloading === 'json' ? 'Exporting...' : 'Export JSON'}</span>
+            <span>{downloading === 'json' ? 'Đang xuất…' : 'Tải JSON'}</span>
           </button>
           <button
             type="button"
@@ -111,7 +111,7 @@ export function ExportCenterView() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg hover:bg-[#F3F1EC] dark:hover:bg-[#222521] disabled:opacity-50 whitespace-nowrap"
           >
             <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>{downloading === 'csv' ? 'Exporting...' : 'Export CSV'}</span>
+            <span>{downloading === 'csv' ? 'Đang xuất…' : 'Tải CSV'}</span>
           </button>
           <button
             type="button"
@@ -120,7 +120,7 @@ export function ExportCenterView() {
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#4A5D4E] hover:bg-[#3A4B3E] rounded-lg disabled:opacity-50 whitespace-nowrap"
           >
             <Archive className="w-3.5 h-3.5" />
-            <span>{downloading === 'zip' ? 'Packaging...' : 'Download Full Package (.zip)'}</span>
+            <span>{downloading === 'zip' ? 'Đang đóng gói…' : 'Tải gói ZIP'}</span>
           </button>
         </div>
       </div>
@@ -135,15 +135,15 @@ export function ExportCenterView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section className="lg:col-span-5 bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-5">
           <div>
-            <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Export Scope</h2>
+            <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Phạm vi xuất</h2>
             <p className="text-xs text-[#63615B] dark:text-[#9C9A92] mt-0.5">
-              Approved stores only. Unverified records are automatically excluded.
+              Chỉ xuất cửa hàng đã duyệt.
             </p>
           </div>
 
           <div>
             <label htmlFor="export-campaign" className="block text-xs font-medium mb-1">
-              Filter by Campaign (optional)
+              Lọc theo đợt tìm kiếm (không bắt buộc)
             </label>
             <select
               id="export-campaign"
@@ -151,7 +151,7 @@ export function ExportCenterView() {
               onChange={(e) => setSelectedCampaignId(e.target.value)}
               className="w-full px-3 py-2 text-xs bg-[#F8F7F4] dark:bg-[#111210] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg"
             >
-              <option value="">All campaigns</option>
+              <option value="">Mọi đợt tìm kiếm</option>
               {campaigns.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name} ({c.approved_count} approved)
@@ -169,13 +169,13 @@ export function ExportCenterView() {
                   onClick={() => setSelectedStoreIds([])}
                   className="text-[11px] text-[#4A5D4E] dark:text-[#8BA88E] underline"
                 >
-                  Clear selection
+                  Bỏ chọn
                 </button>
               )}
             </div>
             {approvedStores.length === 0 ? (
               <p className="text-xs text-[#63615B] dark:text-[#9C9A92] py-4 border border-dashed border-[#DCD9D0] dark:border-[#2E312C] rounded-lg text-center">
-                No verified stores ready yet. Approve stores in Data Validation first.
+                Chưa có cửa hàng sẵn sàng. Duyệt trong mục Kiểm tra dữ liệu trước.
               </p>
             ) : (
               <div className="max-h-60 overflow-y-auto divide-y divide-[#E5E3DC] dark:divide-[#2A2D28] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-lg">
@@ -205,10 +205,10 @@ export function ExportCenterView() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">
-                Dry-Run Localfit Schema Validation
+                Kiểm tra trước khi xuất
               </h2>
               <p className="text-xs text-[#63615B] dark:text-[#9C9A92] mt-0.5">
-                Validates exact Localfit Shop fields (categorySlug enum, lat/lng, address, photos) + lossless extended metadata.
+                Kiểm tra danh mục, tọa độ, địa chỉ và dữ liệu đi kèm.
               </p>
             </div>
             <button
@@ -224,18 +224,18 @@ export function ExportCenterView() {
             <>
               <div className="grid grid-cols-3 gap-4 py-3 border-y border-[#E5E3DC] dark:border-[#2A2D28] text-xs">
                 <div>
-                  <span className="text-[#63615B] dark:text-[#9C9A92]">Compatibility</span>
+                  <span className="text-[#63615B] dark:text-[#9C9A92]">Khả năng tương thích</span>
                   <p className={`mt-1 font-medium inline-flex items-center gap-1.5 ${preview.valid ? 'text-[#2B593F] dark:text-[#8BA88E]' : 'text-[#B54708] dark:text-[#FCD34D]'}`}>
                     {preview.valid ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
                     <span>{preview.valid ? 'Ready to export' : 'Action needed'}</span>
                   </p>
                 </div>
                 <div>
-                  <span className="text-[#63615B] dark:text-[#9C9A92]">Eligible stores</span>
+                  <span className="text-[#63615B] dark:text-[#9C9A92]">Cửa hàng đủ điều kiện</span>
                   <p className="mt-1 text-base font-mono tabular-nums font-medium">{preview.stores.length}</p>
                 </div>
                 <div>
-                  <span className="text-[#63615B] dark:text-[#9C9A92]">Packaged images</span>
+                  <span className="text-[#63615B] dark:text-[#9C9A92]">Ảnh trong gói</span>
                   <p className="mt-1 text-base font-mono tabular-nums font-medium">{preview.images.length}</p>
                 </div>
               </div>
@@ -266,7 +266,7 @@ export function ExportCenterView() {
 
               <div>
                 <p className="text-xs font-medium text-[#141413] dark:text-[#F2F1EC] mb-2">
-                  JSON Preview (localfit-stores.json & manifest)
+                  Xem trước dữ liệu JSON
                 </p>
                 <pre className="p-4 rounded-lg bg-[#141413] text-[#E6E4DD] text-[11px] font-mono overflow-auto max-h-72 leading-relaxed">
                   {JSON.stringify(
@@ -288,21 +288,21 @@ export function ExportCenterView() {
       <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
         <div className="flex items-center gap-2">
           <Download className="w-4 h-4 text-[#4A5D4E] dark:text-[#8BA88E]" />
-          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Recent Export Packages</h2>
+          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Các gói xuất gần đây</h2>
         </div>
         {history.length === 0 ? (
-          <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">No export packages downloaded yet.</p>
+          <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">Chưa tải gói xuất nào.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-[#E5E3DC] dark:border-[#2A2D28] text-[#63615B] dark:text-[#9C9A92]">
-                  <th className="py-2 pr-4">Export ID</th>
-                  <th className="py-2 pr-4">Format</th>
-                  <th className="py-2 pr-4">Scope</th>
-                  <th className="py-2 pr-4 text-right">Stores</th>
-                  <th className="py-2 pr-4 text-right">Images</th>
-                  <th className="py-2">Created</th>
+                  <th className="py-2 pr-4">Mã xuất</th>
+                  <th className="py-2 pr-4">Định dạng</th>
+                  <th className="py-2 pr-4">Phạm vi</th>
+                  <th className="py-2 pr-4 text-right">Cửa hàng</th>
+                  <th className="py-2 pr-4 text-right">Ảnh</th>
+                  <th className="py-2">Ngày tạo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E3DC] dark:divide-[#2A2D28]">

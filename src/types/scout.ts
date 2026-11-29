@@ -219,6 +219,7 @@ export interface StoreImageRecord {
 }
 
 export interface StoreDetailResponse {
+  crawlJob: { status: string } | null;
   store: StoreListItem & {
     tagline: string | null;
     province: string | null;

@@ -79,10 +79,10 @@ export function SystemMonitorView() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-medium tracking-tight text-[#141413] dark:text-[#F2F1EC]">
-            System Monitor
+            Theo dõi hệ thống
           </h1>
           <p className="mt-1 text-sm text-[#63615B] dark:text-[#9C9A92]">
-            Real-time runtime metrics, SQLite WAL storage, crawler job queue, source adapters, and online backups.
+            Theo dõi hàng đợi quét, nguồn tìm kiếm và bản sao lưu.
           </p>
         </div>
         <div className="flex items-center gap-2.5 shrink-0">
@@ -92,7 +92,7 @@ export function SystemMonitorView() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-white dark:bg-[#191B18] border border-[#DCD9D0] dark:border-[#2E312C] rounded-lg whitespace-nowrap"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Refresh</span>
+            <span>Làm mới</span>
           </button>
           <button
             type="button"
@@ -145,7 +145,7 @@ export function SystemMonitorView() {
       {/* Discovery Source Adapters & Backups */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
-          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Discovery Source Adapters</h2>
+          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Nguồn tìm cửa hàng</h2>
           <div className="divide-y divide-[#E5E3DC] dark:divide-[#2A2D28] text-xs">
             {data.adapters.map((a) => (
               <div key={a.id} className="py-3 flex items-center justify-between gap-4">
@@ -181,7 +181,7 @@ export function SystemMonitorView() {
                     className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-[#4A5D4E] dark:text-[#8BA88E] border border-[#DCD9D0] dark:border-[#2E312C] rounded-md whitespace-nowrap"
                   >
                     <ShieldCheck className="w-3 h-3" />
-                    <span>Verify Integrity</span>
+                    <span>Kiểm tra toàn vẹn</span>
                   </button>
                 </div>
               ))}
@@ -193,9 +193,9 @@ export function SystemMonitorView() {
       {/* Recent Jobs & Error Logs */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
-          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Recent Crawl Jobs</h2>
+          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Tác vụ quét gần đây</h2>
           {data.recentJobs.length === 0 ? (
-            <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">No jobs executed yet.</p>
+            <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">Chưa chạy tác vụ nào.</p>
           ) : (
             <div className="divide-y divide-[#E5E3DC] dark:divide-[#2A2D28] text-xs">
               {data.recentJobs.slice(0, 12).map((j) => (
@@ -221,9 +221,9 @@ export function SystemMonitorView() {
         </section>
 
         <section className="bg-white dark:bg-[#191B18] border border-[#E5E3DC] dark:border-[#2A2D28] rounded-xl p-6 space-y-4">
-          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Error & Warning Logs</h2>
+          <h2 className="text-lg font-medium text-[#141413] dark:text-[#F2F1EC]">Nhật ký lỗi và cảnh báo</h2>
           {data.errorLogs.length === 0 ? (
-            <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">No errors or warnings logged.</p>
+            <p className="text-xs text-[#63615B] dark:text-[#9C9A92]">Chưa ghi nhận lỗi hoặc cảnh báo.</p>
           ) : (
             <div className="divide-y divide-[#E5E3DC] dark:divide-[#2A2D28] text-xs max-h-80 overflow-y-auto">
               {data.errorLogs.map((l) => (

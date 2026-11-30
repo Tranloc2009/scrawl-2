@@ -41,5 +41,12 @@ try {
 } finally { Pop-Location }
 Copy-Item -LiteralPath $node -Destination (Join-Path $stage 'resources/node.exe')
 Copy-Item -LiteralPath (Join-Path $NodeDirectory 'LICENSE') -Destination (Join-Path $stage 'resources/NODE-LICENSE')
-& $nsis /V2 "/DSTAGING=$stage" "/DOUTPUT=$output" (Join-Path $PSScriptRoot 'installer.nsi')
-if ($LASTEXITCODE) { throw 'Windows installer build failed.' }
+$drive = 'Z','Y','X','W','V','U','T','S' | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
+if (-not $drive) { throw 'No temporary drive letter is available for packaging.' }
+$driveRoot = "$($drive):"
+subst.exe $driveRoot $stage
+if ($LASTEXITCODE) { throw 'Could not map a short path for NSIS.' }
+try {
+  & $nsis /V2 /INPUTCHARSET UTF8 "/DSTAGING=$driveRoot\." "/DOUTPUT=$output" (Join-Path $PSScriptRoot 'installer.nsi')
+  if ($LASTEXITCODE) { throw 'Windows installer build failed.' }
+} finally { subst.exe $driveRoot /D }

@@ -91,7 +91,7 @@ function startEngine() {
   child.stderr.pipe(log, { end: false });
   child.once('close', () => log.end());
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => { child.kill(); reject(new Error('Khởi động quá thời gian.')); }, 90_000);
+    const timeout = setTimeout(() => { child.kill(); reject(new Error('Khởi động quá thời gian.')); }, 180_000);
     child.on('error', (error) => { clearTimeout(timeout); reject(error); });
     child.once('exit', () => {
       clearTimeout(timeout);
@@ -136,7 +136,6 @@ else {
 
   app.whenReady().then(async () => {
     fs.mkdirSync(profile, { recursive: true });
-    await startEngine();
     dashboard = guardedWindow({ width: 1360, height: 900, minWidth: 880, minHeight: 640,
       title: 'LOCALFIT Scout', backgroundColor: '#f6f4ef', show: false },
     (url) => Boolean(origin && new URL(url).origin === origin));
@@ -145,6 +144,11 @@ else {
       if (!quitting) { event.preventDefault(); dashboard.hide(); }
     });
     dashboard.once('ready-to-show', showDashboard);
+    await dashboard.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(
+      '<!doctype html><html lang="vi"><meta charset="utf-8"><title>LOCALFIT Scout</title>' +
+      '<main style="font:16px Segoe UI,sans-serif;color:#345341;padding:48px">' +
+      '<h1>LOCALFIT Scout</h1><p role="status">Đang khởi động Scout…</p></main></html>'));
+    await startEngine();
     const actions = [
       { label: 'Mở Scout', click: showDashboard },
       { label: 'Cài đặt LOCALFIT', click: openSettings },

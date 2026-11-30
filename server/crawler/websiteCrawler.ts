@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import Bottleneck from 'bottleneck';
 import robotsParser from 'robots-parser';
-import { CheerioCrawler, PlaywrightCrawler, Configuration, RequestQueue } from 'crawlee';
 import type { ScoutConfig } from '../config';
 import { assertSafeExternalUrl } from '../security/ssrf';
 import { classifyCrawlLink, crawlLinkPriority, isAccessPage, sameCrawlHost } from '../core/branchDiscovery';
@@ -138,6 +137,7 @@ export async function crawlStoreWebsite(params: {
   let rootHttpStatus: number | null = null;
   let shouldTryPlaywright = false;
 
+  const { CheerioCrawler, PlaywrightCrawler, Configuration, RequestQueue } = await import('crawlee');
   // Use isolated in-memory Crawlee Configuration per crawl job to avoid cross-job queue contamination
   const crawleeConfig = new Configuration({
     persistStorage: false,

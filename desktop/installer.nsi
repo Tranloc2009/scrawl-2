@@ -5,6 +5,7 @@ OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\LOCALFIT Scout"
 InstallDirRegKey HKCU "Software\LOCALFIT Scout" "InstallDir"
 SetCompressor zlib
+SetCompress off
 
 !include "MUI2.nsh"
 !insertmacro MUI_PAGE_DIRECTORY
@@ -22,8 +23,20 @@ SetCompressor zlib
 
 Section "LOCALFIT Scout"
   !insertmacro CheckScoutClosed
+  IfFileExists "$WINDIR\Sysnative\tar.exe" +3
+  MessageBox MB_ICONSTOP|MB_OK "Cần Windows 64 bit có tar.exe để cài đặt Scout."
+  Abort
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File /oname=scout.zip "${ARCHIVE}"
   SetOutPath "$INSTDIR"
-  File /r "${STAGING}\*"
+  nsExec::ExecToStack '"$WINDIR\Sysnative\tar.exe" -xf "$PLUGINSDIR\scout.zip" -C "$INSTDIR"'
+  Pop $0
+  Pop $1
+  StrCmp $0 0 +3
+  MessageBox MB_ICONSTOP|MB_OK "Không giải nén được Scout. $1"
+  Abort
+  Delete "$PLUGINSDIR\scout.zip"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\LOCALFIT Scout"
   CreateShortCut "$SMPROGRAMS\LOCALFIT Scout\LOCALFIT Scout.lnk" "$INSTDIR\LOCALFIT Scout.exe"

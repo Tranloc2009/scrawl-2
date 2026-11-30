@@ -41,12 +41,11 @@ try {
 } finally { Pop-Location }
 Copy-Item -LiteralPath $node -Destination (Join-Path $stage 'resources/node.exe')
 Copy-Item -LiteralPath (Join-Path $NodeDirectory 'LICENSE') -Destination (Join-Path $stage 'resources/NODE-LICENSE')
-$drive = 'Z','Y','X','W','V','U','T','S' | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
-if (-not $drive) { throw 'No temporary drive letter is available for packaging.' }
-$driveRoot = "$($drive):"
-subst.exe $driveRoot $stage
-if ($LASTEXITCODE) { throw 'Could not map a short path for NSIS.' }
+$archive = $stage + '.zip'
+if (Test-Path -LiteralPath $archive) { throw 'Choose a staging directory with a free archive path.' }
 try {
-  & $nsis /V2 /INPUTCHARSET UTF8 "/DSTAGING=$driveRoot\." "/DOUTPUT=$output" (Join-Path $PSScriptRoot 'installer.nsi')
+  tar.exe -a -cf $archive -C $stage .
+  if ($LASTEXITCODE) { throw 'Could not create the packaged Windows application archive.' }
+  & $nsis /V2 /INPUTCHARSET UTF8 "/DARCHIVE=$archive" "/DOUTPUT=$output" (Join-Path $PSScriptRoot 'installer.nsi')
   if ($LASTEXITCODE) { throw 'Windows installer build failed.' }
-} finally { subst.exe $driveRoot /D }
+} finally { Remove-Item -LiteralPath $archive -ErrorAction SilentlyContinue }

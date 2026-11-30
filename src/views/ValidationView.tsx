@@ -23,6 +23,48 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [pushing, setPushing] = useState(false);
+  const [reviewUrl, setReviewUrl] = useState('');
+  const [connection, setConnection] = useState('');
+  const [checking, setChecking] = useState(false);
+
+  async function checkConnection() {
+    setChecking(true);
+    setConnection('');
+    try {
+      const status = await scoutApi.getLocalfitStatus();
+      setConnection(status.connected ? 'LOCALFIT đã kết nối.' : status.configured
+        ? 'Kiểm tra địa chỉ website và khóa gửi.' : 'Mở Cài đặt LOCALFIT trong menu ứng dụng để kết nối.');
+    } catch {
+      setConnection('Không kiểm tra được kết nối.');
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  async function pushSelected() {
+    setPushing(true);
+    setError(null);
+    setFeedback(null);
+    setReviewUrl('');
+    try {
+      const { results } = await scoutApi.sendLocalfitBatch(selected);
+      const sent = results.filter((result) => result.ok);
+      const failed = results.filter((result) => !result.ok);
+      setSelected(failed.map((result) => result.storeId));
+      if (sent.length) {
+        setReviewUrl(sent[0].reviewUrl);
+        setFeedback('LOCALFIT đã nhận ' + sent.length + ' hồ sơ.');
+      }
+      if (failed.length) setError(failed.map((result) =>
+        (stores.find((store) => store.id === result.storeId)?.name || result.storeId) + ' — ' + result.error).join('\n'));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không gửi được hồ sơ.');
+    } finally {
+      setPushing(false);
+    }
+  }
 
   const load = async () => {
     setLoading(true);
@@ -99,7 +141,8 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
             <button
               key={t.key}
               type="button"
-              onClick={() => setActiveTab(t.key)}
+              disabled={pushing}
+              onClick={() => { setActiveTab(t.key); setSelected([]); }}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                 active
                   ? 'bg-white dark:bg-[#262924] text-[#141413] dark:text-[#F2F1EC] shadow-xs'
@@ -113,13 +156,26 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
         })}
       </div>
 
+      {activeTab === 'verified' && (
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <button type="button" disabled={!selected.length || pushing} onClick={() => void pushSelected()}
+            className="rounded-lg bg-[#345341] px-4 py-2 font-medium text-white disabled:opacity-50">
+            {pushing ? 'Đang gửi…' : 'Push to LOCALFIT (' + selected.length + ')'}
+          </button>
+          <button type="button" disabled={checking} onClick={() => void checkConnection()} className="underline">Kiểm tra kết nối</button>
+          {connection && <span role="status">{connection}</span>}
+          {reviewUrl && <a href={reviewUrl} target="_blank" rel="noreferrer" className="underline">Mở hộp thư bản nháp</a>}
+          <p className="basis-full text-xs text-[#63615B] dark:text-[#9C9A92]">Chọn tối đa 10 shop để gửi chi nhánh chính. Để gửi chi nhánh khác, mở hồ sơ shop.</p>
+        </div>
+      )}
+
       {feedback && (
         <div className="text-xs text-[#2B4C35] dark:text-[#A7D7B4] bg-[#EEF5F0] dark:bg-[#19281D] border border-[#C6DFCD] dark:border-[#2B4633] rounded-lg px-4 py-3">
           {feedback}
         </div>
       )}
       {error && (
-        <div role="alert" className="text-xs text-[#B42318] dark:text-[#FCA5A5] bg-[#FEF3F2] dark:bg-[#3A1614] border border-[#FECDCA] dark:border-[#5C2320] rounded-lg px-4 py-3">
+        <div role="alert" className="whitespace-pre-line text-xs text-[#B42318] dark:text-[#FCA5A5] bg-[#FEF3F2] dark:bg-[#3A1614] border border-[#FECDCA] dark:border-[#5C2320] rounded-lg px-4 py-3">
           {error}
         </div>
       )}
@@ -230,6 +286,10 @@ export function ValidationView({ onOpenStore }: ValidationViewProps) {
               {stores.map((s) => (
                 <tr key={s.id} className="hover:bg-[#F8F7F4] dark:hover:bg-[#1E201D]">
                   <td className="py-3.5 px-4">
+                    {activeTab === 'verified' && <input type="checkbox" aria-label={'Chọn ' + s.name}
+                      className="mr-2" checked={selected.includes(s.id)}
+                      disabled={pushing || (selected.length >= 10 && !selected.includes(s.id))}
+                      onChange={(event) => setSelected(event.target.checked ? [...selected, s.id] : selected.filter((id) => id !== s.id))} />}
                     <button
                       type="button"
                       onClick={() => onOpenStore(s.id)}

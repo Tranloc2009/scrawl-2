@@ -100,6 +100,10 @@ export const scoutApi = {
     );
   },
   getStoreDetail: (id: string) => apiFetch<StoreDetailResponse>(`/stores/${encodeURIComponent(id)}`),
+  getLocalfitStatus: () => apiFetch<{ configured: boolean; connected: boolean }>('/localfit/status'),
+  sendLocalfitBatch: (storeIds: string[]) => apiFetch<{ results: Array<
+    { storeId: string } & ({ ok: true; status: string; reviewUrl: string } | { ok: false; error: string })
+  > }>('/localfit/batch', { method: 'POST', body: JSON.stringify({ storeIds }) }),
   sendLocalfitDraft: (id: string, locationId: string) =>
     apiFetch<{ id: string; status: 'draft' | 'published'; reviewUrl: string }>(`/stores/${encodeURIComponent(id)}/localfit-draft`, {
       method: 'POST',

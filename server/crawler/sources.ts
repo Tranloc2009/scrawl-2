@@ -36,6 +36,7 @@ export interface DiscoverySourceAdapter {
   discover(params: {
     country: string;
     city: string;
+    neighborhood?: string;
     categories: string[];
     keywords: string[];
     seedUrls: string[];
@@ -46,6 +47,16 @@ export interface DiscoverySourceAdapter {
 
 // Strict 1 req/sec limiter for Nominatim & Overpass politeness policy
 const osmLimiter = new Bottleneck({ minTime: 1100, maxConcurrent: 1 });
+
+const hcmcSearchCenters: Record<string, [number, number]> = {
+  '': [10.778, 106.699],
+  'quan 1': [10.775, 106.701],
+  'quan 3': [10.784, 106.684],
+  'phu nhuan': [10.799, 106.677],
+  'binh thanh': [10.805, 106.711],
+  'thao dien': [10.804, 106.735],
+  'quan 7': [10.733, 106.723],
+};
 
 export function normalizeCountryName(raw: string | null | undefined, fallback?: string): string | null {
   const val = (raw || fallback || '').trim();
@@ -76,14 +87,29 @@ export function normalizeCityName(raw: string | null | undefined, fallback?: str
   return val;
 }
 
+const areaBounds = new Map<string, { expires: number; value: { lat: number; lon: number; bbox: [number, number, number, number]; displayName: string } }>();
+
 export async function geocodeCityBounds(
   city: string,
   country: string,
-  userAgent: string
+  userAgent: string,
+  neighborhood?: string
 ): Promise<{ lat: number; lon: number; bbox: [number, number, number, number]; displayName: string } | null> {
+  const district = (neighborhood || '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').toLowerCase().trim();
+  const center = normalizeCityName(city) === 'Ho Chi Minh City' ? hcmcSearchCenters[district] : undefined;
+  if (center) {
+    const [lat, lon] = center;
+    const radius = neighborhood ? 0.016 : 0.035;
+    return { lat, lon, bbox: [lat - radius, lon - radius, lat + radius, lon + radius], displayName: city };
+  }
+  const provider = process.env.SCOUT_GEOCODER_URL?.trim();
+  if (!provider) return null;
+  const area = [neighborhood, city, country].filter(Boolean).join(', ');
+  const cached = areaBounds.get(area);
+  if (cached && cached.expires > Date.now()) return cached.value;
   return osmLimiter.schedule(async () => {
-    const query = encodeURIComponent(`${city}, ${country}`);
-    const url = `https://nominatim.openstreetmap.org/search?q=${query}&format=jsonv2&limit=1`;
+    const query = encodeURIComponent(area);
+    const url = `${provider.replace(/\/$/, '')}/search?q=${query}&format=jsonv2&limit=1`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
@@ -103,13 +129,16 @@ export async function geocodeCityBounds(
       const lat = Number(item.lat);
       const lon = Number(item.lon);
       // Narrow search radius to ~4km around city center for fast, reliable Overpass queries
-      const delta = 0.035;
-      return {
+      const delta = neighborhood ? 0.016 : 0.035;
+      const value = {
         lat,
         lon,
-        bbox: [lat - delta, lon - delta, lat + delta, lon + delta],
+        bbox: [lat - delta, lon - delta, lat + delta, lon + delta] as [number, number, number, number],
         displayName: item.display_name,
       };
+      if (areaBounds.size >= 100) areaBounds.delete(areaBounds.keys().next().value!);
+      areaBounds.set(area, { value, expires: Date.now() + 24 * 60 * 60 * 1000 });
+      return value;
     } catch {
       return null;
     } finally {
@@ -130,10 +159,12 @@ export async function geocodeAddressNominatim(
   displayName: string;
   osmUrl: string | null;
 } | null> {
+  const provider = process.env.SCOUT_GEOCODER_URL?.trim();
+  if (!provider) return null;
   return osmLimiter.schedule(async () => {
     const q = [address, city, country].filter(Boolean).join(', ');
     if (q.length < 5) return null;
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=1`;
+    const url = `${provider.replace(/\/$/, '')}/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&limit=1`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
@@ -177,8 +208,9 @@ export async function geocodeAddressNominatim(
 }
 
 const OVERPASS_ENDPOINTS = [
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
 ];
 
 export class OpenStreetMapOverpassAdapter implements DiscoverySourceAdapter {
@@ -192,13 +224,15 @@ export class OpenStreetMapOverpassAdapter implements DiscoverySourceAdapter {
   async discover(params: {
     country: string;
     city: string;
+    neighborhood?: string;
     categories: string[];
     keywords: string[];
     seedUrls: string[];
     maxResults: number;
     config: ScoutConfig;
   }): Promise<DiscoveredStoreCandidate[]> {
-    const geo = await geocodeCityBounds(params.city, params.country, params.config.userAgent);
+    const geo = await geocodeCityBounds(params.city, params.country, params.config.userAgent, params.neighborhood)
+      || (params.neighborhood ? await geocodeCityBounds(params.city, params.country, params.config.userAgent) : null);
     if (!geo) return [];
 
     const [south, west, north, east] = geo.bbox;
@@ -221,7 +255,9 @@ out center ${limit};
       tags?: Record<string, string>;
     }> = [];
 
-    for (const endpoint of OVERPASS_ENDPOINTS) {
+    let sourceResponded = false;
+    const endpoints = process.env.SCOUT_OVERPASS_URL ? [process.env.SCOUT_OVERPASS_URL] : OVERPASS_ENDPOINTS;
+    for (const endpoint of endpoints) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 7000);
       try {
@@ -236,16 +272,18 @@ out center ${limit};
         });
         if (!res.ok) continue;
         const payload = (await res.json()) as { elements?: typeof elements };
-        if (Array.isArray(payload.elements) && payload.elements.length > 0) {
+        if (Array.isArray(payload.elements)) {
           elements = payload.elements;
+          sourceResponded = true;
           break;
         }
       } catch {
-        // Try fallback Overpass mirror or Nominatim bounded shop query
+        // Try the next Overpass mirror.
       } finally {
         clearTimeout(timeout);
       }
     }
+    if (!sourceResponded) throw new Error('Các máy chủ Overpass không phản hồi. Scout sẽ thử những nguồn khác đã cấu hình.');
 
     const candidates: DiscoveredStoreCandidate[] = [];
     const seenIds = new Set<string>();
@@ -275,10 +313,8 @@ out center ${limit};
       const district = tags['addr:suburb'] || tags['addr:district'] || tags['addr:quarter'] || null;
       const city = normalizeCityName(tags['addr:city'], params.city);
       const country = normalizeCountryName(tags['addr:country'], params.country);
-      const fullAddress =
-        tags['addr:full'] ||
-        [streetParts, district, city, country].filter(Boolean).join(', ') ||
-        null;
+      const fullAddress = tags['addr:full'] ||
+        (streetParts ? [streetParts, district, city, country].filter(Boolean).join(', ') : null);
 
       let website = tags.website || tags['contact:website'] || tags.url || null;
       if (website && !/^https?:\/\//i.test(website)) {
@@ -312,97 +348,6 @@ out center ${limit};
         osmTags: tags,
         rawPayload: { type: el.type, id: el.id, tags },
       });
-    }
-
-    // Automatic OpenStreetMap Nominatim bounded shop fallback when Overpass is congested
-    if (candidates.length < Math.min(6, params.maxResults)) {
-      const viewbox = `${west},${north},${east},${south}`;
-      const shopQueries = ['[shop=second_hand]', '[shop=boutique]', '[shop=clothes]', 'vintage'];
-      for (const q of shopQueries) {
-        if (candidates.length >= params.maxResults) break;
-        const items = await osmLimiter.schedule(async () => {
-          const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&addressdetails=1&extratags=1&viewbox=${viewbox}&bounded=1&limit=12`;
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), 9000);
-          try {
-            const res = await fetch(url, {
-              headers: { 'User-Agent': params.config.userAgent, Accept: 'application/json' },
-              signal: controller.signal,
-            });
-            if (!res.ok) return [];
-            return (await res.json()) as Array<{
-              osm_type: string;
-              osm_id: number;
-              name?: string;
-              category?: string;
-              type?: string;
-              lat: string;
-              lon: string;
-              display_name: string;
-              address?: Record<string, string>;
-              extratags?: Record<string, string> | null;
-            }>;
-          } catch {
-            return [];
-          } finally {
-            clearTimeout(timeout);
-          }
-        });
-
-        for (const item of items) {
-          if (candidates.length >= params.maxResults) break;
-          const name = item.name?.trim();
-          if (!name || item.category !== 'shop') continue;
-          if (!['clothes', 'boutique', 'second_hand', 'fashion', 'shoes', 'vintage', 'tailor'].includes(item.type || '')) {
-            continue;
-          }
-          const extId = `osm:${item.osm_type}:${item.osm_id}`;
-          if (seenIds.has(extId)) continue;
-          seenIds.add(extId);
-
-          const addr = item.address || {};
-          const extra = item.extratags || {};
-          const lat = Number(item.lat);
-          const lng = Number(item.lon);
-          const street = [addr.house_number, addr.road].filter(Boolean).join(' ');
-          const district = addr.suburb || addr.city_district || addr.quarter || null;
-          const city = normalizeCityName(addr.city || addr.town, params.city);
-          const country = normalizeCountryName(addr.country, params.country);
-          const fullAddress =
-            [street, district, city, country].filter(Boolean).join(', ') || item.display_name;
-
-          let website = extra.website || extra['contact:website'] || extra.url || null;
-          if (website && !/^https?:\/\//i.test(website)) website = `https://${website}`;
-
-          const osmUrl = `https://www.openstreetmap.org/${item.osm_type}/${item.osm_id}`;
-          candidates.push({
-            sourceType: 'osm_overpass',
-            sourceName: 'OpenStreetMap Nominatim',
-            sourceUrl: osmUrl,
-            externalId: extId,
-            reliabilityScore: 84,
-            name,
-            website,
-            country,
-            province: addr.state || null,
-            city,
-            district,
-            ward: addr.neighbourhood || addr.quarter || null,
-            fullAddress,
-            latitude: Number.isFinite(lat) ? lat : null,
-            longitude: Number.isFinite(lng) ? lng : null,
-            coordinatePrecision: Number.isFinite(lat) && Number.isFinite(lng) ? 'exact_storefront' : 'none',
-            osmUrl,
-            openingHoursRaw: extra.opening_hours || null,
-            phone: extra.phone || extra['contact:phone'] || null,
-            email: extra.email || extra['contact:email'] || null,
-            instagramUrl: extra['contact:instagram'] || null,
-            facebookUrl: extra['contact:facebook'] || null,
-            osmTags: { shop: item.type || 'clothes', ...extra },
-            rawPayload: { osm_type: item.osm_type, osm_id: item.osm_id, address: addr, extratags: extra },
-          });
-        }
-      }
     }
 
     return candidates;

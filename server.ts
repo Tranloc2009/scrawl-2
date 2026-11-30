@@ -2,7 +2,6 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import { loadConfig } from './server/config';
 import { initDatabase } from './server/db/database';
 import { resolveConfinedPath } from './server/security/ssrf';
@@ -39,7 +38,8 @@ async function startServer() {
   });
 
   // Mount Vite middleware in development or serve built dist/ in production
-  if (config.nodeEnv !== 'production') {
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -53,9 +53,14 @@ async function startServer() {
     });
   }
 
-  const host = process.env.LOCALFIT_SCOUT_URL ? '127.0.0.1' : '0.0.0.0';
+  const desktop = process.env.SCOUT_DESKTOP === '1';
+  const host = desktop || process.env.LOCALFIT_SCOUT_URL ? '127.0.0.1' : '0.0.0.0';
   const server = app.listen(config.port, host, () => {
-    console.log(`[Localfit Scout Engine] Server listening on http://${host}:${config.port}`);
+    const address = server.address();
+    if (address && typeof address !== 'string') {
+      console.log(`[Localfit Scout Engine] Server listening on http://${host}:${address.port}`);
+      if (desktop) process.send?.({ port: address.port });
+    }
   });
 
   const gracefulShutdown = (signal: string) => {
@@ -73,6 +78,7 @@ async function startServer() {
 
   process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
   process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  if (desktop) process.on('disconnect', () => gracefulShutdown('desktop closed'));
 }
 
 startServer().catch((err) => {

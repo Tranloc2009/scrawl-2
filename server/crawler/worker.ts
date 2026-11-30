@@ -348,6 +348,9 @@ export class ScoutWorkerEngine {
 
     const adapters = getRegisteredSourceAdapters().filter((a) => a.isAvailable(this.config));
     const allCandidates: DiscoveredStoreCandidate[] = [];
+    const past = this.db.prepare(`SELECT COUNT(*) AS total FROM crawl_jobs
+      WHERE campaign_id = ? AND job_type = 'discovery' AND status IN ('completed', 'failed')`).get(campaignId) as { total: number };
+    const neighborhood = neighborhoods.length ? neighborhoods[past.total % neighborhoods.length] : undefined;
 
     for (const adapter of adapters) {
       // Stop early if campaign was paused or stopped mid-flight
@@ -363,6 +366,7 @@ export class ScoutWorkerEngine {
         const discovered = await adapter.discover({
           country: String(campaign.country),
           city: String(campaign.city),
+          neighborhood,
           categories,
           keywords: expanded.map((e) => e.queryText),
           seedUrls,

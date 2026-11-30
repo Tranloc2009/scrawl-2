@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'">
+  <title>Cài đặt LOCALFIT</title>
+  <style>
+    body { margin: 28px; background: #f6f4ee; color: #26342a; font: 15px 'Segoe UI', sans-serif; }
+    h1 { font-size: 25px; margin: 0 0 18px; }
+    label { display: block; margin: 14px 0; font-weight: 600; }
+    input { display: block; box-sizing: border-box; width: 100%; margin-top: 5px; border: 1px solid #a5b2a4; border-radius: 7px; padding: 9px; font: inherit; }
+    button { background: #345341; color: white; padding: 9px 17px; border-radius: 7px; border: 0; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .5; }
+    #message { color: #923b31; }
+  </style>
+  <script src="settings.js" defer></script>
+</head>
+<body>
+  <h1>Cài đặt LOCALFIT</h1>
+  <form>
+    <label>Địa chỉ website <input id="address" type="url" placeholder="https://localfit.vn" autocomplete="off"></label>
+    <label>Khóa gửi <input id="key" type="password" autocomplete="off"></label>
+    <p>Để ngắt kết nối, xóa địa chỉ rồi lưu.</p>
+    <button id="save" disabled>Lưu kết nối</button>
+    <p id="message" role="status"></p>
+  </form>
+</body>
+</html>

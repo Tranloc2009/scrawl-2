@@ -471,13 +471,14 @@ export function StoreDetailView({ storeId, onBack, canSend }: StoreDetailViewPro
           </div>
           {canSend && (
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" disabled={!canSendBranch || sendingDraft || isCrawling}
+              <button type="button" disabled={store.verification_status !== 'verified' || !canSendBranch || sendingDraft || isCrawling}
                 onClick={() => activeBranch && void sendDraft(activeBranch.location_id)}
                 className="rounded-lg bg-[#345341] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-                {sendingDraft ? 'Đang gửi…' : 'Gửi bản nháp sang Localfit'}
+                {sendingDraft ? 'Đang gửi…' : 'Push to LOCALFIT'}
               </button>
               {reviewUrl && <a href={reviewUrl} target="_blank" rel="noreferrer" className="text-sm underline">Mở trang duyệt Localfit</a>}
               {!canSendBranch && <p className="text-xs">Chọn chi nhánh có địa chỉ, tọa độ và số điện thoại hoặc mạng xã hội.</p>}
+              {store.verification_status !== 'verified' && <p className="text-xs">Duyệt hồ sơ trong Scout để gửi chi nhánh này.</p>}
             </div>
           )}
 

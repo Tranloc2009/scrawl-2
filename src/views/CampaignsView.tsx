@@ -25,6 +25,7 @@ const DEFAULT_CATEGORIES = [
   'secondhand-designer-stores',
   'multi-brand-fashion-stores',
 ];
+const AUTO_SCOUT_NAME = 'Auto Scout · TP.HCM';
 
 export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
   const [campaigns, setCampaigns] = useState<CampaignRecord[]>([]);
@@ -139,6 +140,31 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
     }
   };
 
+  async function startAutoScout() {
+    setSubmitting(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const existing = campaigns.find((campaign) => campaign.name === AUTO_SCOUT_NAME);
+      if (existing) {
+        await scoutApi.campaignAction(existing.id, 'resume');
+      } else {
+        await scoutApi.createCampaign({ name: AUTO_SCOUT_NAME, country: 'Vietnam', city: 'Ho Chi Minh City',
+          neighborhoods: ['Quận 1', 'Quận 3', 'Phú Nhuận', 'Bình Thạnh', 'Thảo Điền', 'Quận 7'],
+          keywords: ['thời trang local brand', 'vintage', 'secondhand', 'streetwear'],
+          seedUrls: ['https://www.levents.asia/', 'https://hades.vn/', 'https://dico.vn/'],
+          categories: ['vintage-stores', 'thrift-stores', 'streetwear-boutiques', 'independent-fashion-brands'],
+          maxPages: 8, crawlDepth: 2, maxRequests: 18, scheduleIntervalMinutes: 360, enabled: true, runImmediately: true });
+      }
+      setFeedback('Đã xếp lịch Auto Scout. Scout tìm shop ngay và tiếp tục mỗi 6 giờ khi ứng dụng đang chạy.');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không khởi động được Auto Scout.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   const handleAction = async (id: string, action: 'run' | 'pause' | 'resume' | 'stop' | 'restart') => {
     setError(null);
     try {
@@ -180,7 +206,11 @@ export function CampaignsView({ onOpenStore }: CampaignsViewProps) {
             Tìm theo khu vực trên OpenStreetMap hoặc quét từ website chính thức của cửa hàng.
           </p>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button type="button" disabled={submitting || loading} onClick={() => void startAutoScout()}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#345341] px-4 py-2 text-xs font-medium text-white disabled:opacity-50">
+            <Play className="h-3.5 w-3.5" /> Bật Auto Scout
+          </button>
           <button
             type="button"
             onClick={() => {

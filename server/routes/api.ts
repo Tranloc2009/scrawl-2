@@ -32,6 +32,7 @@ import { FASHION_CATEGORY_RULES } from '../core/classifier';
 import { getRegisteredSourceAdapters } from '../crawler/sources';
 import type { ScoutWorkerEngine } from '../crawler/worker';
 import { buildScoutDraft } from '../core/localfitDraft';
+import { getLocalfitDestination, pushLocalfitDraft, readDraftPhotos } from '../core/localfitPush';
 import { searchText } from '../core/branchDiscovery';
 
 const claimSchema = z.object({
@@ -676,39 +677,65 @@ export function createApiRouter(
     });
   });
 
+  router.get('/localfit/status', requireAdminOrReviewer, async (_req, res) => {
+    const connection = getLocalfitDestination();
+    if (!connection) return res.json({ configured: false, connected: false });
+    const statusUrl = new URL('/api/scout/status', connection.url);
+    try {
+      const response = await fetch(statusUrl, {
+        redirect: 'error', signal: AbortSignal.timeout(6000),
+        headers: { Authorization: 'Bearer ' + connection.key },
+      });
+      const status = response.ok ? await response.json() : null;
+      return res.json({ configured: true, connected: status?.importAuthorized === true });
+    } catch {
+      return res.json({ configured: true, connected: false });
+    }
+  });
+
+  async function sendStore(req: AuthenticatedRequest, storeId: string, locationId?: string) {
+    const store = db.prepare('SELECT verification_status FROM stores WHERE id = ?').get(storeId) as
+      { verification_status: string } | undefined;
+    if (store?.verification_status !== 'verified') {
+      return { ok: false as const, code: 409, error: 'Hãy duyệt cửa hàng trong Scout trước khi gửi.' };
+    }
+    const draft = buildScoutDraft(db, storeId, locationId);
+    if (!draft) {
+      return { ok: false as const, code: 422,
+        error: 'Cần chi nhánh ở TP.HCM có địa chỉ, tọa độ và số điện thoại hoặc link mạng xã hội có nguồn.' };
+    }
+    const connection = getLocalfitDestination();
+    if (!connection) {
+      return { ok: false as const, code: 503, error: 'Hãy thiết lập địa chỉ và khóa gửi LOCALFIT.' };
+    }
+    try {
+      const photos = await readDraftPhotos(db, config.imageDir, storeId);
+      const result = await pushLocalfitDraft(connection, { ...draft, photos });
+      if (!result.ok) return result;
+      logAudit(db, { actorId: req.authUser?.id, actorEmail: req.authUser?.email,
+        action: 'send_localfit_draft', entityType: 'store', entityId: storeId,
+        details: { localfitId: result.id, scoutId: draft.scoutId, status: result.status } });
+      return result;
+    } catch {
+      return { ok: false as const, code: 502, error: 'Gửi thất bại. Kiểm tra kết nối hoặc ảnh đã duyệt rồi thử lại.' };
+    }
+  }
+
   router.post('/stores/:id/localfit-draft', requireAdminOrReviewer, async (req: AuthenticatedRequest, res) => {
     const locationId = z.string().min(1).max(100).optional().safeParse(req.body?.locationId);
     if (!locationId.success) return res.status(400).json({ error: 'Chi nhánh không hợp lệ.' });
-    const draft = buildScoutDraft(db, req.params.id, locationId.data);
-    if (!draft) return res.status(422).json({ error: 'Bản thử cần chi nhánh ở TP.HCM có địa chỉ, tọa độ và ít nhất một số điện thoại hoặc link mạng xã hội.' });
-    const key = process.env.LOCALFIT_SCOUT_IMPORT_KEY?.trim();
-    let destination: URL;
-    try {
-      destination = new URL(process.env.LOCALFIT_SCOUT_URL || '');
-      if (destination.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(destination.hostname)
-        || destination.username || destination.password || !key || key.length < 24) throw new Error();
-    } catch {
-      return res.status(503).json({ error: 'Chưa cấu hình kết nối Localfit cục bộ.' });
+    const result = await sendStore(req, req.params.id, locationId.data);
+    return result.ok ? res.json(result) : res.status(result.code).json({ error: result.error });
+  });
+
+  router.post('/localfit/batch', requireAdminOrReviewer, async (req: AuthenticatedRequest, res) => {
+    const parsed = z.object({ storeIds: z.array(z.string().min(1).max(100)).min(1).max(10) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Chọn từ 1 đến 10 cửa hàng đã duyệt.' });
+    const results = [];
+    for (const id of new Set(parsed.data.storeIds)) {
+      results.push({ storeId: id, ...await sendStore(req, id) });
     }
-    try {
-      const response = await fetch(new URL('/api/scout/drafts', destination), {
-        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        return res.status(response.status === 400 ? 422 : 502).json({
-          error: response.status === 400 ? result.error : 'Localfit từ chối kết nối. Kiểm tra khóa gửi.',
-        });
-      }
-      logAudit(db, { actorId: req.authUser?.id, actorEmail: req.authUser?.email,
-        action: 'send_localfit_draft', entityType: 'store', entityId: req.params.id, details: { localfitId: result.id } });
-      return res.json({ id: result.id, status: result.status,
-        reviewUrl: new URL('/admin/shops#scout-drafts', destination).href });
-    } catch {
-      return res.status(502).json({ error: 'Không kết nối được Localfit cục bộ. Thử gửi lại sau.' });
-    }
+    return res.json({ results });
   });
 
   router.patch('/stores/:id', requireAdminOrReviewer, (req: AuthenticatedRequest, res) => {
